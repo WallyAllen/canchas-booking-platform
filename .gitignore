@@ -57,3 +57,9 @@ fix_stats.py
 # Logs de sesiones del MCP de Playwright
 .playwright-mcp/
 .env*
+
+# Output de sesiones de agentes
+.agents/
+
+# Cache del CLI de Supabase
+supabase/.temp/
