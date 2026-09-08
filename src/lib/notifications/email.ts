@@ -28,7 +28,16 @@ async function enviar(payload: Parameters<typeof resend.emails.send>[0]) {
     throw new Error(`Resend rechazó el envío: ${error.message ?? JSON.stringify(error)}`)
   }
 }
-const FROM_EMAIL = 'El Potrero <noreply@elpotrero.ar>'
+/**
+ * Remitente. Configurable porque Resend solo despacha desde dominios verificados
+ * en la cuenta, y eso cambia según el entorno.
+ *
+ * `elpotrero.ar` tiene que estar dado de alta en Resend → Domains con sus
+ * registros DNS; hasta entonces todo envío se rechaza aunque la API key sea
+ * válida. Para probar sin DNS se puede apuntar RESEND_FROM_EMAIL al sandbox
+ * (`onboarding@resend.dev`), que solo entrega a la casilla dueña de la cuenta.
+ */
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'El Potrero <noreply@elpotrero.ar>'
 
 export async function sendBookingConfirmation(booking: Booking, user: Profile, venue: Venue) {
   if (!user.email) return
