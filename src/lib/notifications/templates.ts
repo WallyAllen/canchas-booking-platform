@@ -65,7 +65,7 @@ export const reminderTemplate = (booking: Booking, user: Profile, venue: Venue) 
     <div class="header">
       <div class="logo">El Potrero</div>
       <h1 class="title">¡Prepará los botines!</h1>
-      <p>Hola ${user.full_name || 'jugador'}, te recordamos que tenés un partido en menos de 2 horas.</p>
+      <p>Hola ${user.full_name || 'jugador'}, te recordamos que tenés un partido hoy.</p>
     </div>
     
     <div class="details">
@@ -85,7 +85,7 @@ export const reminderTemplate = (booking: Booking, user: Profile, venue: Venue) 
 </html>
 `
 
-export const cancellationTemplate = (booking: Booking, user: Profile, venue: Venue, creditAmount: number) => `
+export const cancellationTemplate = (booking: Booking, user: Profile, venue: Venue, refundAmount: number) => `
 <!DOCTYPE html>
 <html>
 <head>
@@ -96,7 +96,7 @@ export const cancellationTemplate = (booking: Booking, user: Profile, venue: Ven
     .logo { color: #22c55e; font-size: 24px; font-weight: bold; text-decoration: none; }
     .title { font-size: 20px; font-weight: 600; margin-top: 16px; margin-bottom: 8px; color: #dc2626; }
     .details { background: #f9fafb; padding: 16px; border-radius: 6px; margin-bottom: 24px; }
-    .credit-box { background: #ecfdf5; padding: 16px; border-radius: 6px; border: 1px solid #10b981; color: #065f46; margin-bottom: 24px; text-align: center; }
+    .refund-box { background: #ecfdf5; padding: 16px; border-radius: 6px; border: 1px solid #10b981; color: #065f46; margin-bottom: 24px; text-align: center; }
     .forfeit-box { background: #fef2f2; padding: 16px; border-radius: 6px; border: 1px solid #ef4444; color: #991b1b; margin-bottom: 24px; text-align: center; }
     .footer { margin-top: 32px; font-size: 12px; color: #6b7280; text-align: center; }
   </style>
@@ -109,10 +109,10 @@ export const cancellationTemplate = (booking: Booking, user: Profile, venue: Ven
       <p>Hola ${user.full_name || 'jugador'}, confirmamos la cancelación de tu turno en ${venue.name} para el ${new Date(`${booking.booking_date}T12:00:00`).toLocaleDateString('es-AR')} a las ${booking.start_time.substring(0, 5)} hs.</p>
     </div>
     
-    ${creditAmount > 0 
-      ? `<div class="credit-box">
-           <strong>¡Seña recuperada!</strong><br/>
-           Al haber cancelado con más de 6 horas de anticipación, hemos acreditado <strong>$${creditAmount.toLocaleString('es-AR')}</strong> en tu cuenta para tu próxima reserva.
+    ${refundAmount > 0 
+      ? `<div class="refund-box">
+           <strong>Te devuelven la seña</strong><br/>
+           Al haber cancelado con más de 6 horas de anticipación, ${venue.name} te devuelve <strong>$${refundAmount.toLocaleString('es-AR')}</strong> al mismo medio de pago, dentro de los 10 días hábiles.
          </div>`
       : `<div class="forfeit-box">
            <strong>Seña perdida</strong><br/>
@@ -120,6 +120,104 @@ export const cancellationTemplate = (booking: Booking, user: Profile, venue: Ven
          </div>`
     }
     
+    <div class="footer">
+      <p>© ${new Date().getFullYear()} El Potrero.</p>
+    </div>
+  </div>
+</body>
+</html>
+`
+
+const legalRequestShell = (title: string, titleColor: string, body: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; line-height: 1.5; padding: 20px; }
+    .container { max-w-xl; margin: 0 auto; background: white; border-radius: 8px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .header { text-align: center; margin-bottom: 24px; }
+    .logo { color: #22c55e; font-size: 24px; font-weight: bold; text-decoration: none; }
+    .title { font-size: 20px; font-weight: 600; margin-top: 16px; margin-bottom: 8px; color: ${titleColor}; }
+    .code-box { background: #f9fafb; padding: 16px; border-radius: 6px; margin: 20px 0; text-align: center; font-family: monospace; font-size: 18px; letter-spacing: 2px; font-weight: 600; }
+    .button { display: inline-block; background: #22c55e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; }
+    .footer { margin-top: 32px; font-size: 12px; color: #6b7280; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">El Potrero</div>
+      <h1 class="title">${title}</h1>
+    </div>
+    ${body}
+    <div class="footer">
+      <p>© ${new Date().getFullYear()} El Potrero.</p>
+    </div>
+  </div>
+</body>
+</html>
+`
+
+/** 3.1 — acuse de recibo del Botón de Arrepentimiento, dentro de las 24 horas (Disp. 954/2025 art. 5). */
+export const arrepentimientoAckTemplate = (trackingCode: string) => legalRequestShell(
+  'Recibimos tu solicitud de arrepentimiento',
+  '#1f2937',
+  `
+    <p>Registramos tu pedido. Este es tu código de identificación:</p>
+    <div class="code-box">${trackingCode}</div>
+    <p>Nuestro equipo se va a poner en contacto con vos por este mismo correo para resolverlo. Guardá el código para hacer un seguimiento.</p>
+  `
+)
+
+/** 3.2 — confirmación de baja de servicio sin login: el link prueba la identidad. */
+export const bajaServicioConfirmTemplate = (trackingCode: string, confirmUrl: string) => legalRequestShell(
+  'Confirmá la baja de tu cuenta',
+  '#dc2626',
+  `
+    <p>Pediste dar de baja tu cuenta de El Potrero. Tu código de identificación es:</p>
+    <div class="code-box">${trackingCode}</div>
+    <p>Para confirmar, con este mismo correo probamos que sos vos:</p>
+    <div style="text-align: center; margin: 20px 0;">
+      <a href="${confirmUrl}" class="button">Confirmar baja de cuenta</a>
+    </div>
+    <p>Si no fuiste vos, ignorá este correo: sin confirmar, no se hace ningún cambio.</p>
+  `
+)
+
+/** 3.2 — el email no corresponde a ninguna cuenta registrada. */
+export const bajaServicioNoAccountTemplate = (trackingCode: string) => legalRequestShell(
+  'No encontramos una cuenta con este correo',
+  '#1f2937',
+  `
+    <p>Recibimos un pedido de baja de servicio para este correo, pero no hay ninguna cuenta de El Potrero asociada.</p>
+    <div class="code-box">${trackingCode}</div>
+    <p>Si esperabas encontrar tu cuenta, escribinos y lo revisamos con este código.</p>
+  `
+)
+
+/** 3.7 — aviso masivo (cambio de Términos, procedimiento de incidentes). El cuerpo lo decide quien dispara el envío, no es fijo como los demás templates. */
+export const announcementTemplate = (user: Profile, subject: string, message: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; line-height: 1.5; padding: 20px; }
+    .container { max-w-xl; margin: 0 auto; background: white; border-radius: 8px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .header { text-align: center; margin-bottom: 24px; }
+    .logo { color: #22c55e; font-size: 24px; font-weight: bold; text-decoration: none; }
+    .title { font-size: 20px; font-weight: 600; margin-top: 16px; margin-bottom: 8px; }
+    .body { white-space: pre-wrap; }
+    .footer { margin-top: 32px; font-size: 12px; color: #6b7280; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">El Potrero</div>
+      <h1 class="title">${subject}</h1>
+    </div>
+    <p>Hola ${user.full_name || 'jugador'},</p>
+    <p class="body">${message}</p>
     <div class="footer">
       <p>© ${new Date().getFullYear()} El Potrero.</p>
     </div>

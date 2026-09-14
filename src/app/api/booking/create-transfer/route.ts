@@ -68,7 +68,6 @@ export async function POST(request: Request) {
       bookingId: result.bookingId,
       venueId: result.venueId,
       amountToPay: result.amountToPay,
-      creditsApplied: result.creditsApplied,
       redirectTo: `/booking/${courtId}/transfer?booking_id=${result.bookingId}`
     })
   } catch (error: unknown) {

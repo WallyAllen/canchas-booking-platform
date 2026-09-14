@@ -11,10 +11,7 @@ const state = vi.hoisted(() => ({
   court: { venue_id: 'venue-1', venues: { require_deposit: true, deposit_percentage: 30 } } as unknown,
   rules: [{ price: 10000, promo_price: null, is_promo_active: false }] as unknown[],
   insertResult: { data: { id: 'booking-nueva' }, error: null } as { data: unknown; error: { code?: string } | null },
-  existing: null as unknown,
-  lockedCredits: [] as Array<{ amount: number }>,
-  creditosDisponibles: 0,
-  applyCreditsLlamado: 0
+  existing: null as unknown
 }))
 
 function chain(result: unknown) {
@@ -36,22 +33,11 @@ vi.mock('@/lib/supabase/server', () => ({
     })
   }),
   createAdminClient: () => ({
-    from: (tabla: string) => ({
+    from: () => ({
       insert: () => chain(state.insertResult),
-      select: () =>
-        tabla === 'credits'
-          ? chain({ data: state.lockedCredits, error: null })
-          : chain({ data: state.existing, error: null })
+      select: () => chain({ data: state.existing, error: null })
     })
   })
-}))
-
-vi.mock('@/lib/credits/manager', () => ({
-  getAvailableCredits: async () => state.creditosDisponibles,
-  applyCredits: async () => {
-    state.applyCreditsLlamado++
-    return 0
-  }
 }))
 
 import { createPendingBooking, BookingError } from '@/lib/booking/create-pending-booking'
@@ -70,9 +56,6 @@ describe('createPendingBooking', () => {
     state.rules = [{ price: 10000, promo_price: null, is_promo_active: false }]
     state.insertResult = { data: { id: 'booking-nueva' }, error: null }
     state.existing = null
-    state.lockedCredits = []
-    state.creditosDisponibles = 0
-    state.applyCreditsLlamado = 0
   })
 
   it('crea la reserva y calcula la seña según el complejo', async () => {
@@ -117,20 +100,6 @@ describe('createPendingBooking', () => {
     const r = await createPendingBooking(params)
 
     expect(r.bookingId).toBe('booking-previa')
-  })
-
-  it('no vuelve a aplicar créditos sobre la reserva reutilizada', async () => {
-    // Aplicarlos de nuevo bloquearía créditos de más: se leen los ya bloqueados.
-    state.creditosDisponibles = 5000
-    state.insertResult = { data: null, error: { code: '23505' } }
-    state.existing = { id: 'booking-previa', user_id: 'user-1', status: 'pending', payment_status: 'pending' }
-    state.lockedCredits = [{ amount: 2000 }]
-
-    const r = await createPendingBooking(params)
-
-    expect(state.applyCreditsLlamado).toBe(0)
-    expect(r.creditsApplied).toBe(2000)
-    expect(r.amountToPay).toBe(1000) // seña 3000 - 2000 ya bloqueados
   })
 
   it('sí falla si el turno lo tiene otro usuario', async () => {

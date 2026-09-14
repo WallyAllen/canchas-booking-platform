@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { verifyWebhookSignature } from '@/lib/mercadopago/helpers'
 import { createAdminClient } from '@/lib/supabase/server'
-import { consumeLockedCredits } from '@/lib/credits/manager'
 import type { PaymentReconciliationReason } from '@/types/database'
 import { Payment } from 'mercadopago'
 import { MercadoPagoConfig } from 'mercadopago'
@@ -145,9 +144,6 @@ export async function POST(request: Request) {
 
       // Notificaciones
       if (booking) {
-        // Consumir créditos bloqueados
-        await consumeLockedCredits(bookingId).catch(console.error)
-        
         const { notify } = await import('@/lib/notifications')
         const { waitUntil } = await import('@vercel/functions')
         waitUntil(

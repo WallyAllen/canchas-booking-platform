@@ -16,9 +16,7 @@ const mocks = vi.hoisted(() => ({
     data: Array<{ id: string }> | null
     error: { message: string } | null
   },
-  deleteSpy: vi.fn(),
-  unlockSpy: vi.fn(),
-  unlockError: null as { message: string } | null
+  deleteSpy: vi.fn()
 }))
 
 /** Builder encadenable: `.eq()` acumula filtros y `.select()` cierra el update. */
@@ -46,16 +44,6 @@ vi.mock('@/lib/supabase/server', () => ({
         return { eq: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) }
       }
     })
-  }),
-  createAdminClient: () => ({
-    from: () => ({
-      update: (payload: Record<string, unknown>) => ({
-        eq: async (col: string, value: unknown) => {
-          mocks.unlockSpy(payload, col, value)
-          return { error: mocks.unlockError }
-        }
-      })
-    })
   })
 }))
 
@@ -67,7 +55,6 @@ describe('cancelPendingBooking', () => {
     mocks.user = { id: 'user-1' }
     mocks.filters = []
     mocks.updateResult = { data: [{ id: 'booking-1' }], error: null }
-    mocks.unlockError = null
   })
 
   it('cancela en vez de borrar', async () => {
@@ -109,27 +96,6 @@ describe('cancelPendingBooking', () => {
     const res = await cancelPendingBooking('booking-1')
 
     expect(res.success).toBe(false)
-    expect(mocks.unlockSpy).not.toHaveBeenCalled()
-  })
-
-  it('desbloquea los créditos atados a la reserva', async () => {
-    // El ON DELETE SET NULL de la migración 019 ya no se dispara al cancelar.
-    await cancelPendingBooking('booking-1')
-
-    expect(mocks.unlockSpy).toHaveBeenCalledWith(
-      { locked_for_booking_id: null },
-      'locked_for_booking_id',
-      'booking-1'
-    )
-  })
-
-  it('igual da la cancelación por buena si falla el desbloqueo de créditos', async () => {
-    // El turno liberado es lo urgente; el barrido de la 033 recupera el crédito.
-    mocks.unlockError = { message: 'credits no disponible' }
-
-    const res = await cancelPendingBooking('booking-1')
-
-    expect(res).toEqual({ success: true })
   })
 
   it('rechaza a quien no está autenticado', async () => {

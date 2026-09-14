@@ -15,7 +15,7 @@ describe("Email Templates", () => {
     expect(html).toContain("15:00 hs")
   })
 
-  it("renders cancellation correctly with credit", () => {
+  it("renders cancellation correctly with refund", () => {
     const booking = { booking_date: "2024-10-10", start_time: "15:00:00" } as import("@/types/domain").Booking
     const user = { full_name: "Pedro" } as import("@/types/domain").Profile
     const venue = { name: "La Cancha" } as import("@/types/domain").Venue

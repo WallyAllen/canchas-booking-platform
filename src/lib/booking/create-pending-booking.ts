@@ -1,5 +1,4 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { getAvailableCredits, applyCredits } from '@/lib/credits/manager'
 import type { PricingRule } from '@/types/domain'
 
 export type DepositMethod = 'mercadopago' | 'transfer'
@@ -13,7 +12,6 @@ export interface PendingBooking {
   depositAmount: number
   /** Lo que queda por pagar después de aplicar créditos disponibles. */
   amountToPay: number
-  creditsApplied: number
 }
 
 export class BookingError extends Error {
@@ -84,9 +82,6 @@ export async function createPendingBooking(params: {
 
   const depositAmount = requireDeposit ? Math.ceil((price * depositPercentage) / 100) : 0
 
-  const credits = await getAvailableCredits(userId, venueId)
-  const intendedCredits = depositAmount > 0 ? Math.min(credits, depositAmount) : 0
-
   const { data: booking, error: insertError } = await adminSupabase.from('bookings')
     .insert({
       user_id: userId,
@@ -133,22 +128,12 @@ export async function createPendingBooking(params: {
         (existing?.payment_status === 'pending' || existing?.payment_status === 'awaiting_verification')
 
       if (existing && esPropiaYPendiente) {
-        // Los créditos ya quedaron bloqueados contra esta reserva en el intento
-        // anterior. Se leen en vez de volver a aplicarlos, porque aplicarlos de
-        // nuevo bloquearía créditos de más.
-        const { data: locked } = await adminSupabase.from('credits')
-          .select('amount')
-          .eq('locked_for_booking_id', existing.id)
-
-        const yaBloqueado = (locked ?? []).reduce((acc, c) => acc + Number(c.amount), 0)
-
         return {
           bookingId: existing.id,
           venueId,
           price,
           depositAmount,
-          amountToPay: Math.max(0, depositAmount - yaBloqueado),
-          creditsApplied: yaBloqueado
+          amountToPay: depositAmount
         }
       }
 
@@ -158,25 +143,11 @@ export async function createPendingBooking(params: {
     throw new BookingError('Error creando reserva temporal', 500)
   }
 
-  // El monto a cobrar sale de lo que applyCredits logró bloquear DE VERDAD, no
-  // de lo que había disponible al consultar. Entre las dos cosas puede perderse
-  // una carrera: si otra reserva concurrente se llevó el mismo crédito, esta
-  // tiene que cobrar la diferencia. Antes el retorno se descartaba y el usuario
-  // se llevaba el descuento igual.
-  let creditsApplied = 0
-  if (intendedCredits > 0) {
-    const notApplied = await applyCredits(userId, booking.id, venueId, intendedCredits)
-    creditsApplied = Math.max(0, intendedCredits - notApplied)
-  }
-
-  const amountToPay = Math.max(0, depositAmount - creditsApplied)
-
   return {
     bookingId: booking.id,
     venueId,
     price,
     depositAmount,
-    amountToPay,
-    creditsApplied
+    amountToPay: depositAmount
   }
 }

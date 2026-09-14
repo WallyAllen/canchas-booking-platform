@@ -66,8 +66,24 @@ export default async function BookingPage({
     }
   }
 
-  // Si no hay precio configurado, fallback para MVP
-  if (price === 0) price = 15000
+  // Sin regla de precio para ese día y horario no se inventa un monto: el
+  // fallback anterior (`price = 15000`) mostraba un precio que nadie fijó y
+  // de todos modos terminaba en 409 al pagar, porque createPendingBooking()
+  // rechaza la reserva si no hay tarifa configurada.
+  if (price === 0) {
+    return (
+      <div className="container max-w-2xl mx-auto py-20 text-center">
+        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-8">
+          <span className="text-4xl mb-4 block">⏳</span>
+          <h2 className="text-2xl font-bold mb-2">Turno sin tarifa configurada</h2>
+          <p className="text-muted-foreground mb-6">Este horario todavía no tiene un precio cargado por el complejo. Escribile para coordinarlo.</p>
+          <a href={`/venue/${court.venue_id}`} className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
+            Ver otros horarios
+          </a>
+        </div>
+      </div>
+    )
+  }
 
   // 4. Verificar disponibilidad (que no exista un booking pagado/confirmado/pendiente para ese slot)
   const { data: existingBookings } = await (supabase.from("bookings"))

@@ -17,7 +17,7 @@ interface FilaOutbox {
  * Reintenta las notificaciones que quedaron pendientes.
  *
  * La dispara Vercel Cron (ver vercel.json). No la puede agendar pg_cron, que
- * corre SQL dentro de Postgres y no tiene forma de llamar a Resend ni a WhatsApp.
+ * corre SQL dentro de Postgres y no tiene forma de llamar a Resend.
  */
 export async function GET(request: Request) {
   // Vercel Cron manda `Authorization: Bearer $CRON_SECRET`. Sin el secreto

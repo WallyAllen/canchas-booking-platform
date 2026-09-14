@@ -1,10 +1,14 @@
 import { Resend } from 'resend'
 import { Booking, Profile, Venue } from '@/types/domain'
-import { 
-  bookingConfirmationTemplate, 
-  reminderTemplate, 
-  cancellationTemplate, 
-  welcomeTemplate 
+import {
+  bookingConfirmationTemplate,
+  reminderTemplate,
+  cancellationTemplate,
+  welcomeTemplate,
+  announcementTemplate,
+  arrepentimientoAckTemplate,
+  bajaServicioConfirmTemplate,
+  bajaServicioNoAccountTemplate
 } from './templates'
 
 const resend = new Resend(process.env.RESEND_API_KEY || 're_dummy_key')
@@ -56,19 +60,19 @@ export async function sendBookingReminder(booking: Booking, user: Profile, venue
   await enviar({
     from: FROM_EMAIL,
     to: user.email,
-    subject: `Recordatorio: Tu turno en ${venue.name} es en 2 horas`,
+    subject: `Recordatorio: Tu turno en ${venue.name} es hoy`,
     html: reminderTemplate(booking, user, venue)
   })
 }
 
-export async function sendBookingCancellation(booking: Booking, user: Profile, venue: Venue, creditAmount: number = 0) {
+export async function sendBookingCancellation(booking: Booking, user: Profile, venue: Venue, refundAmount: number = 0) {
   if (!user.email) return
 
   await enviar({
     from: FROM_EMAIL,
     to: user.email,
     subject: `Cancelación de reserva en ${venue.name}`,
-    html: cancellationTemplate(booking, user, venue, creditAmount)
+    html: cancellationTemplate(booking, user, venue, refundAmount)
   })
 }
 
@@ -80,5 +84,43 @@ export async function sendWelcomeEmail(user: Profile) {
     to: user.email,
     subject: '¡Bienvenido a El Potrero!',
     html: welcomeTemplate(user)
+  })
+}
+
+export async function sendAnnouncementEmail(user: Profile, subject: string, message: string) {
+  if (!user.email) return
+
+  await enviar({
+    from: FROM_EMAIL,
+    to: user.email,
+    subject,
+    html: announcementTemplate(user, subject, message)
+  })
+}
+
+export async function sendArrepentimientoAck(email: string, trackingCode: string) {
+  await enviar({
+    from: FROM_EMAIL,
+    to: email,
+    subject: `Recibimos tu solicitud — código ${trackingCode}`,
+    html: arrepentimientoAckTemplate(trackingCode)
+  })
+}
+
+export async function sendBajaServicioConfirm(email: string, trackingCode: string, confirmUrl: string) {
+  await enviar({
+    from: FROM_EMAIL,
+    to: email,
+    subject: `Confirmá la baja de tu cuenta — código ${trackingCode}`,
+    html: bajaServicioConfirmTemplate(trackingCode, confirmUrl)
+  })
+}
+
+export async function sendBajaServicioNoAccount(email: string, trackingCode: string) {
+  await enviar({
+    from: FROM_EMAIL,
+    to: email,
+    subject: `No encontramos tu cuenta — código ${trackingCode}`,
+    html: bajaServicioNoAccountTemplate(trackingCode)
   })
 }

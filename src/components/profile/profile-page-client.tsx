@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useUser } from "@/hooks/useUser"
 import { createClient } from "@/lib/supabase/client"
+import { deleteAccount } from "@/app/actions/account"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -12,18 +13,40 @@ import { toast } from "@/components/ui/toast"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Loader2, ArrowRight } from "lucide-react"
 import Link from "next/link"
-import { CreditsList } from "@/components/profile/credits-list"
 
 export function ProfilePageClient() {
-  const { user, profile, isLoading } = useUser()
+  const { user, profile, isLoading, signOut } = useUser()
   const router = useRouter()
   const supabase = createClient()
 
   const [isSaving, setIsSaving] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const [formData, setFormData] = useState({
     full_name: "",
     phone: "",
   })
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm(
+      "¿Dar de baja tu cuenta? Tu nombre, email, teléfono y foto se eliminan de forma permanente. " +
+      "Tus reservas y calificaciones ya hechas se conservan, sin tu nombre. No se puede deshacer."
+    )) return
+
+    setIsDeleting(true)
+    try {
+      const result = await deleteAccount()
+      if (!result.ok) throw new Error(result.error)
+      await signOut()
+      router.push("/")
+    } catch (error: unknown) {
+      toast.add({
+        type: "error",
+        title: "No se pudo dar de baja la cuenta",
+        description: (error instanceof Error ? error.message : "Intentá de nuevo."),
+      })
+      setIsDeleting(false)
+    }
+  }
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -119,7 +142,7 @@ export function ProfilePageClient() {
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="phone">Teléfono (WhatsApp)</Label>
+                  <Label htmlFor="phone">Teléfono</Label>
                   <Input
                     id="phone"
                     type="tel"
@@ -141,7 +164,6 @@ export function ProfilePageClient() {
         </div>
 
         <div className="space-y-8">
-          <CreditsList userId={user.id} />
 
           <Card>
             <CardHeader>
@@ -154,6 +176,27 @@ export function ProfilePageClient() {
               <Button render={<Link href="/bookings" />} variant="outline" className="w-full justify-between">
                   Ver mis reservas
                   <ArrowRight className="h-4 w-4" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <CardTitle className="text-xl">Baja de Servicio</CardTitle>
+              <CardDescription>Dar de baja tu cuenta de forma permanente.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Se eliminan tu nombre, email, teléfono y foto. Tus reservas y reseñas quedan, pero sin tu identidad.
+              </p>
+              <Button
+                variant="outline"
+                className="w-full text-destructive border-destructive/50 hover:bg-destructive hover:text-destructive-foreground"
+                onClick={handleDeleteAccount}
+                disabled={isDeleting}
+              >
+                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Dar de baja mi cuenta
               </Button>
             </CardContent>
           </Card>

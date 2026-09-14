@@ -14,8 +14,15 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- 3. Programar el trabajo para que corra cada 1 minuto usando pg_cron
--- Removemos un cron previo si existe para que la migración sea idempotente
-SELECT cron.unschedule('delete-abandoned-bookings');
+-- Removemos un cron previo si existe para que la migración sea idempotente.
+-- cron.unschedule() no es un no-op: tira "could not find valid entry" si el
+-- job todavía no existe (por ejemplo, en una base nueva). El DO/EXCEPTION lo
+-- hace idempotente de verdad.
+DO $$ BEGIN
+  PERFORM cron.unschedule('delete-abandoned-bookings');
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
 SELECT cron.schedule(
   'delete-abandoned-bookings',
   '* * * * *',

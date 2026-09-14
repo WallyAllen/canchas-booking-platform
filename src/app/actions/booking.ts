@@ -1,9 +1,9 @@
 "use server"
 
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 
 /**
- * El usuario abandonó el checkout: se libera el turno y los créditos.
+ * El usuario abandonó el checkout: se libera el turno.
  *
  * Antes esto hacía un `.delete()`, y no funcionaba: `bookings` tiene RLS activo
  * con policies de SELECT, INSERT y UPDATE, pero ninguna `FOR DELETE`. RLS es
@@ -52,24 +52,6 @@ export async function cancelPendingBooking(bookingId: string) {
   // para PostgREST, así que hay que mirar el resultado para saber si pasó algo.
   if (!cancelled || cancelled.length === 0) {
     return { success: false, error: "La reserva no existe o ya no está pendiente" }
-  }
-
-  // El `ON DELETE SET NULL` de credits.locked_for_booking_id (migración 019)
-  // desbloqueaba los créditos solo. Al cancelar en vez de borrar hay que hacerlo
-  // explícito, y va con el admin client porque la migración 015 le sacó a los
-  // usuarios el UPDATE sobre `credits`. Es seguro: la reserva que acabamos de
-  // cancelar ya quedó verificada como propia por el filtro de arriba.
-  const adminSupabase = createAdminClient()
-  const { error: unlockError } = await adminSupabase
-    .from("credits")
-    .update({ locked_for_booking_id: null })
-    .eq("locked_for_booking_id", bookingId)
-
-  if (unlockError) {
-    // No se escala: la reserva ya está cancelada y el turno liberado, que es lo
-    // urgente. El barrido de la migración 033 desata en la próxima corrida
-    // cualquier crédito que haya quedado atado a una reserva cancelada.
-    console.error("No se pudieron desbloquear los créditos de la reserva:", unlockError)
   }
 
   return { success: true }
