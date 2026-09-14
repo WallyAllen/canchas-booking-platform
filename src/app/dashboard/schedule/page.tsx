@@ -29,11 +29,25 @@ export default async function SchedulePage({
 
   // Fetch bookings for that date
   const { data: bookingsData } = await supabase.from("bookings")
-    .select("*, courts(name), profiles(full_name)")
+    .select("*, courts(name)")
     .in("court_id", venue.courts.map((c) => c.id))
     .eq("booking_date", currentDate)
 
-  const bookings = bookingsData || []
+  const bookingsRaw = bookingsData || []
+
+  // Cláusula 4.1: el nombre del jugador sale de la vista 038, no de un join
+  // directo a `profiles`. Sin fila para reservas manuales (esas ya traen
+  // `manual_client_name`) ni canceladas.
+  const bookingIds = bookingsRaw.map((b) => b.id)
+  const { data: contactsData } = bookingIds.length
+    ? await supabase.from("venue_booking_contacts").select("booking_id, full_name").in("booking_id", bookingIds)
+    : { data: [] }
+
+  const nameByBooking = new Map((contactsData || []).map((c) => [c.booking_id, c.full_name]))
+  const bookings = bookingsRaw.map((b) => ({
+    ...b,
+    profiles: nameByBooking.has(b.id) ? { full_name: nameByBooking.get(b.id) ?? null } : null,
+  }))
 
   // Horarios para mostrar (MVP: 16:00 a 23:00)
   const hours = [16, 17, 18, 19, 20, 21, 22, 23]

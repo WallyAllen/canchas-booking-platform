@@ -45,7 +45,11 @@ AGENTS.md
 analisis_ideas_futuras.md
 goals.md
 implementation_plan.md
+PLAN-LANZAMIENTO.md
 .cursorignore
+
+# Exports locales de agentes (documentos generados, no código)
+/Claude outputs/
 
 # Scratch and local Python envs
 .venv/
@@ -63,3 +67,9 @@ fix_stats.py
 
 # Cache del CLI de Supabase
 supabase/.temp/
+
+# Documentos legales (borradores, no versionados). Con barra inicial: sin ella,
+# la regla también ignoraba src/lib/legal/ y src/components/legal/ (código de
+# la fase 2, no un borrador) porque "legal/" sin "/" adelante matchea a
+# cualquier profundidad en git.
+/legal/

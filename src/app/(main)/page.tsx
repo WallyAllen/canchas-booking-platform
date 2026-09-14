@@ -169,6 +169,21 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Disp. 954/2025 arts. 1 y 4: los dos botones legales tienen que verse
+          "a simple vista" en el primer acceso de la home, sin login ni
+          trámite adicional — por eso van acá y no adentro de un menú. */}
+      <section className="w-full border-b border-border/50 bg-muted/30 py-3">
+        <div className="container px-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
+          <Link href="/arrepentimiento" className="font-medium text-foreground/80 hover:text-primary transition-colors underline underline-offset-4">
+            Botón de Arrepentimiento
+          </Link>
+          <span className="text-muted-foreground/50" aria-hidden="true">·</span>
+          <Link href="/baja-de-servicio" className="font-medium text-foreground/80 hover:text-primary transition-colors underline underline-offset-4">
+            Botón de Baja de Servicio
+          </Link>
+        </div>
+      </section>
+
       {/* f) Stats (Hardcoded para diseño) */}
       <section className="border-t border-border/50 bg-card py-12">
         <div className="container px-4 flex flex-wrap justify-center md:justify-around gap-8 text-center">

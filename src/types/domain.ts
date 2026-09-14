@@ -9,7 +9,6 @@ export type Court = Database['public']['Tables']['courts']['Row']
 export type Booking = Database['public']['Tables']['bookings']['Row']
 export type PricingRule = Database['public']['Tables']['pricing_rules']['Row']
 export type Review = Database['public']['Tables']['reviews']['Row']
-export type Credit = Database['public']['Tables']['credits']['Row']
 export type Conversation = Database['public']['Tables']['conversations']['Row']
 export type Message = Database['public']['Tables']['messages']['Row']
 

@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { PENDING_CONSENT_COOKIE, parsePendingConsent } from '@/lib/legal/pending-consent'
+import { clientIpFrom, recordPendingConsent } from '@/lib/legal/record-consent'
 
 /**
  * `next` llega desde la URL, así que lo controla quien arme el link.
@@ -35,7 +38,28 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (!error) {
-      return NextResponse.redirect(new URL(next, origin))
+      const response = NextResponse.redirect(new URL(next, origin))
+
+      // La casilla es el acto visible; esto es la prueba (cláusula 5.4). El
+      // estado viajó en una cookie porque el proveedor OAuth hizo una
+      // navegación nueva de vuelta acá — no hay React state que sobreviva eso.
+      const cookieStore = await cookies()
+      const pendingConsent = parsePendingConsent(cookieStore.get(PENDING_CONSENT_COOKIE)?.value)
+      response.cookies.delete(PENDING_CONSENT_COOKIE)
+
+      if (pendingConsent) {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          await recordPendingConsent({
+            userId: user.id,
+            consent: pendingConsent,
+            ip: clientIpFrom(request.headers),
+            userAgent: request.headers.get('user-agent'),
+          })
+        }
+      }
+
+      return response
     } else {
       console.error('Auth callback error:', error)
     }

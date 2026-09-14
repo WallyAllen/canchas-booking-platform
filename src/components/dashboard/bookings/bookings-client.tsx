@@ -24,11 +24,11 @@ export interface Booking {
   status: string
   payment_status: string
   courts?: { name: string }
-  // `full_name` y `phone` son nullables en `profiles` (001_initial_schema.sql):
-  // un usuario que entró por OAuth sin completar el perfil los tiene en null.
-  // El render ya contempla ese caso ("Sin Nombre" / "Sin teléfono"); lo que
-  // estaba mal era el tipo, que prometía un string siempre.
-  profiles?: { full_name: string | null; email: string; phone: string | null }
+  // Sale de `venue_booking_contacts` (038), no de `profiles`: esa vista ya
+  // proyecta solo full_name y phone — la cláusula 4.1 no cede el correo al
+  // Complejo. Nulo cuando la reserva es manual o está cancelada (la vista no
+  // las incluye), no solo cuando el jugador no completó el perfil.
+  profiles?: { full_name: string | null; phone: string | null } | null
 }
 
 export interface Court {

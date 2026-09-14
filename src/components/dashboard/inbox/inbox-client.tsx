@@ -7,7 +7,7 @@ import { AdminChatThread } from "./admin-chat-thread"
 import { MessageCircle } from "lucide-react"
 
 interface InboxClientProps {
-  initialConversations: Array<Record<string, unknown> & { id: string; profiles?: { avatar_url?: string; full_name?: string }; last_message_at?: string; status?: string; unread_venue_count: number; created_at?: string }>
+  initialConversations: Array<Record<string, unknown> & { id: string; profiles?: { full_name?: string }; last_message_at?: string; status?: string; unread_venue_count: number; created_at?: string }>
   venueId: string
 }
 
@@ -41,7 +41,7 @@ export function InboxClient({ initialConversations, venueId }: InboxClientProps)
           // Fetch full user info for new conversation
           const { data } = await supabase
             .from("conversations")
-            .select("*, profiles!user_id(full_name, avatar_url)")
+            .select("*, profiles!user_id(full_name)")
             .eq("id", payload.new.id)
             .single()
             

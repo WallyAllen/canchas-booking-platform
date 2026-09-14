@@ -72,7 +72,7 @@ const getVenueData = unstable_cache(
     const { data: reviewsDataRaw } = await supabase
       .from("reviews")
       .select(`
-        id, rating, comment, venue_response, created_at,
+        id, user_id, rating, comment, venue_response, created_at,
         public_user_profiles (full_name, avatar_url)
       `)
       .eq("venue_id", venue.id)
@@ -80,6 +80,7 @@ const getVenueData = unstable_cache(
 
     const reviewsData = reviewsDataRaw as unknown as {
       id: string
+      user_id: string
       rating: number
       comment: string | null
       venue_response: string | null
@@ -101,6 +102,7 @@ const getVenueData = unstable_cache(
       }
       return {
         id: review.id,
+        user_id: review.user_id,
         rating: review.rating,
         comment: review.comment,
         reply: review.venue_response,

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Star, MessageSquare } from "lucide-react"
+import { Star, MessageSquare, Trash2 } from "lucide-react"
 import { Progress } from "@/components/ui/progress"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -10,9 +10,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { useUser } from "@/hooks/useUser"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "@/components/ui/toast"
+import { deleteReview } from "@/app/actions/reviews"
 
 export interface ReviewItem {
   id: string
+  user_id: string
   rating: number
   comment: string | null
   created_at: string
@@ -38,6 +40,10 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [eligibleBookingId, setEligibleBookingId] = useState<string | null>(null)
   const [checkingEligibility, setCheckingEligibility] = useState(true)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [items, setItems] = useState(reviews)
+
+  useEffect(() => { setItems(reviews) }, [reviews])
 
   // Solo se puede reseñar con una reserva completada en este complejo que
   // todavía no tenga reseña (reviews.booking_id es NOT NULL UNIQUE, y la
@@ -89,7 +95,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
 
   // Calcular distribución
   const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<number, number>
-  reviews.forEach(r => {
+  items.forEach(r => {
     const rounded = Math.round(r.rating)
     if (rounded >= 1 && rounded <= 5) {
       distribution[rounded]++
@@ -129,6 +135,25 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
       })
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  const handleDelete = async (reviewId: string) => {
+    if (!window.confirm("¿Eliminar tu reseña? Esta acción no se puede deshacer.")) return
+    setDeletingId(reviewId)
+    try {
+      const result = await deleteReview(reviewId)
+      if (!result.ok) throw new Error(result.error)
+      setItems((prev) => prev.filter((r) => r.id !== reviewId))
+      toast.add({ title: "Reseña eliminada" })
+    } catch (error: unknown) {
+      toast.add({
+        type: "error",
+        title: "Error",
+        description: (error instanceof Error ? error.message : "No se pudo eliminar la reseña."),
+      })
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -175,6 +200,9 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
                     rows={4}
                   />
                 </div>
+                <p className="text-xs text-muted-foreground bg-muted/30 rounded-md p-3">
+                  Tu reseña se publica con tu nombre y foto de perfil, visible para cualquier persona que visite esta cancha.
+                </p>
               </div>
               <DialogFooter>
                 <Button onClick={handleSubmit} disabled={isSubmitting} className="w-full">
@@ -228,7 +256,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
 
       {/* Lista de reseñas */}
       <div className="space-y-6">
-        {reviews.map((review) => (
+        {items.map((review) => (
           <div key={review.id} className="border-b border-border/50 pb-6 last:border-0">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
@@ -237,19 +265,31 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
                   <AvatarFallback>{review.public_user_profiles.full_name?.charAt(0) || "U"}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="font-semibold">{review.public_user_profiles.full_name}</p>
+                  <p className="font-semibold">{review.public_user_profiles.full_name || "Usuario"}</p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(review.created_at).toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' })}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center">
-                {[...Array(5)].map((_, i) => (
-                  <Star 
-                    key={i} 
-                    className={`h-4 w-4 ${i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'fill-muted text-muted'}`} 
-                  />
-                ))}
+              <div className="flex items-center gap-3">
+                <div className="flex items-center">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`h-4 w-4 ${i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'fill-muted text-muted'}`}
+                    />
+                  ))}
+                </div>
+                {user?.id === review.user_id && (
+                  <button
+                    onClick={() => handleDelete(review.id)}
+                    disabled={deletingId === review.id}
+                    aria-label="Eliminar mi reseña"
+                    className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
 

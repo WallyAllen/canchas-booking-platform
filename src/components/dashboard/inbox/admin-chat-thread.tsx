@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 type Message = import("@/types/domain").Message
 
 interface AdminChatThreadProps {
-  conversation: (Record<string, unknown> & { id: string; user_id?: string; unread_user_count?: number; created_at?: string; profiles?: { avatar_url?: string; full_name?: string } }) | undefined
+  conversation: (Record<string, unknown> & { id: string; user_id?: string; unread_user_count?: number; created_at?: string; profiles?: { full_name?: string } }) | undefined
   venueId: string
   _onBack: () => void
 }

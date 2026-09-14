@@ -1,9 +1,8 @@
 
 "use server"
 
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { consumeLockedCredits } from "@/lib/credits/manager"
 import { avisarPorChat, mensajeReservaConfirmada, mensajeTransferenciaRechazada } from "@/lib/notifications/in-app"
 
 async function assertOwnsBooking(
@@ -84,9 +83,6 @@ export async function confirmTransferPayment(bookingId: string) {
     throw new Error(error.message)
   }
 
-  // Los créditos que se hubieran bloqueado al reservar ya se usaron.
-  await consumeLockedCredits(bookingId).catch(console.error)
-
   // Avisarle al usuario que su transferencia fue verificada.
   //
   // Este es el único momento en que una reserva por transferencia queda
@@ -131,11 +127,6 @@ export async function rejectTransferPayment(bookingId: string) {
   if (booking) {
     await avisarPorChat(booking, mensajeTransferenciaRechazada(booking))
   }
-
-  const adminSupabase = createAdminClient()
-  await adminSupabase.from("credits")
-    .update({ locked_for_booking_id: null })
-    .eq("locked_for_booking_id", bookingId)
 
   revalidatePath("/dashboard/bookings")
   revalidatePath("/dashboard/schedule")

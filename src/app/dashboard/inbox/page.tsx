@@ -37,13 +37,16 @@ export default async function InboxPage() {
   }
 
   // 2. Load conversations
+  // Sin avatar_url: la cláusula 4.1 no lo incluye entre lo que se le cede al
+  // Complejo. Queda la inicial del nombre como respaldo visual (ver
+  // conversation-list.tsx).
   const { data: conversationsData } = await supabase
     .from("conversations")
-    .select("*, profiles!user_id(full_name, avatar_url)")
+    .select("*, profiles!user_id(full_name)")
     .eq("venue_id", venue.id)
     .order("last_message_at", { ascending: false, nullsFirst: false })
-    
-  const conversations = conversationsData as unknown as Array<Record<string, unknown> & { id: string; profiles?: { avatar_url?: string; full_name?: string }; last_message_at?: string; status?: string; unread_venue_count: number; created_at?: string }>
+
+  const conversations = conversationsData as unknown as Array<Record<string, unknown> & { id: string; profiles?: { full_name?: string }; last_message_at?: string; status?: string; unread_venue_count: number; created_at?: string }>
 
   return (
     <div className="space-y-6">

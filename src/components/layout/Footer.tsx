@@ -36,9 +36,11 @@ export function Footer() {
         </div>
         <div className="mt-10 flex flex-col md:flex-row items-center justify-between border-t pt-6 text-xs text-muted-foreground">
           <p>© {currentYear} El Potrero. Todos los derechos reservados.</p>
-          <div className="flex space-x-4 mt-4 md:mt-0">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 mt-4 md:mt-0">
             <Link href="/terminos" className="hover:text-foreground transition-colors">Términos y Condiciones</Link>
-            <Link href="#" className="hover:text-foreground transition-colors">Privacidad</Link>
+            <Link href="/privacidad" className="hover:text-foreground transition-colors">Privacidad</Link>
+            <Link href="/arrepentimiento" className="hover:text-foreground transition-colors">Botón de Arrepentimiento</Link>
+            <Link href="/baja-de-servicio" className="hover:text-foreground transition-colors">Botón de Baja de Servicio</Link>
           </div>
         </div>
       </div>
