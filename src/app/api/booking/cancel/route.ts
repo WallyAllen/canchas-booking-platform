@@ -27,9 +27,9 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
-    const { bookingId } = parsed.data
+    const { bookingId, reason } = parsed.data
 
-    const result = await cancelBooking(bookingId)
+    const result = await cancelBooking(bookingId, reason)
 
     return NextResponse.json(result)
   } catch (error: unknown) {

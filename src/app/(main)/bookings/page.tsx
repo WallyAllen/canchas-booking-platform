@@ -59,32 +59,53 @@ export default async function BookingsPage() {
   const renderBookingCard = (booking: BookingWithDetails, isPast: boolean) => {
     const dateObj = new Date(`${booking.booking_date}T12:00:00`)
     const displayDate = dateObj.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' })
-    const statusLabel = booking.status === 'cancelled' ? 'Cancelada' : booking.status === 'pending' ? 'Pendiente' : isPast ? 'Completada' : 'Confirmada'
-    const statusColor = booking.status === 'cancelled' ? 'bg-destructive/10 text-destructive' : booking.status === 'pending' ? 'bg-orange-500/10 text-orange-500' : isPast ? 'bg-muted text-muted-foreground' : 'bg-green-500/10 text-green-500'
+    // El estado real de la fila manda sobre la fecha: antes esto solo miraba
+    // `cancelled`/`pending` y para todo lo demás inferí a partir de la fecha,
+    // así que una reserva marcada `no_show` (o `completed` antes de horario)
+    // le seguía apareciendo "Confirmada" al jugador.
+    const statusLabel =
+      booking.status === 'cancelled' ? 'Cancelada' :
+      booking.status === 'pending' ? 'Pendiente' :
+      booking.status === 'no_show' ? 'No-show' :
+      booking.status === 'completed' ? 'Completada' :
+      isPast ? 'Completada' : 'Confirmada'
+    const statusColor =
+      booking.status === 'cancelled' ? 'bg-destructive/10 text-destructive' :
+      booking.status === 'pending' ? 'bg-orange-500/10 text-orange-500' :
+      booking.status === 'no_show' ? 'bg-amber-500/10 text-amber-600' :
+      booking.status === 'completed' ? 'bg-muted text-muted-foreground' :
+      isPast ? 'bg-muted text-muted-foreground' : 'bg-green-500/10 text-green-500'
+    // RLS de `courts`/`venues` solo deja ver una cancha de un complejo activo
+    // (o al dueño/admin): si lo suspenden después de la reserva, el join
+    // anidado llega en null para cualquier otro usuario, empezando por
+    // `courts` mismo, no solo por `courts.venues`. El historial de una reserva
+    // propia no puede depender de que el complejo siga activo hoy.
+    const court = booking.courts as BookingWithDetails['courts'] | null
+    const venue = court?.venues ?? null
 
     return (
       <Card key={booking.id} className="overflow-hidden border-border/50 bg-card/50 hover:bg-card transition-colors">
         <div className="flex flex-col sm:flex-row h-full">
           <div className="hidden sm:block w-48 relative bg-muted shrink-0">
-            {booking.courts.venues.photos && booking.courts.venues.photos[0] ? (
+            {venue?.photos && venue.photos[0] ? (
               <VenueImage
-                src={booking.courts.venues.photos[0]}
-                alt={booking.courts.venues.name ?? 'Complejo'}
+                src={venue.photos[0]}
+                alt={venue.name ?? 'Complejo'}
                 sizes="(max-width: 640px) 0vw, 192px"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">⚽</div>
             )}
           </div>
-          
+
           <CardContent className="p-5 flex-1 flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-start mb-2">
                 <div>
-                  <h3 className="font-bold text-lg">{booking.courts.name}</h3>
+                  <h3 className="font-bold text-lg">{court?.name ?? 'Cancha no disponible'}</h3>
                   <p className="text-muted-foreground text-sm flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5" />
-                    {booking.courts.venues.name}
+                    {venue?.name ?? 'Complejo no disponible'}
                   </p>
                 </div>
                 <Badge variant="outline" className={`border-none ${statusColor}`}>
@@ -116,9 +137,9 @@ export default async function BookingsPage() {
                     <CancelDialog booking={booking} />
                   </>
                 )}
-                {isPast && booking.status !== 'cancelled' && (
+                {isPast && booking.status !== 'cancelled' && venue && (
                   <Button variant="outline" size="sm" className="h-8 text-xs" render={
-                    <Link href={`/venue/${booking.courts.venues.id}`}>
+                    <Link href={`/venue/${venue.id}`}>
                       Dejar reseña
                     </Link>
                   } />

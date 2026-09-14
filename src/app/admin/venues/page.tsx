@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { suspendVenue, reactivateVenue } from "./actions"
 
 export const dynamic = 'force-dynamic'
 
@@ -41,7 +42,7 @@ export default async function AdminVenuesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {venuesList.map((venue: import("@/types/domain").Venue & { profiles: { full_name: string | null, email: string } | null }) => (
+                {venuesList.map((venue: import("@/types/domain").Venue & { profiles: { full_name: string | null, email: string | null } | null }) => (
                   <tr key={venue.id} className="hover:bg-muted/30">
                     <td className="px-6 py-4">
                       <div className="font-bold">{venue.name}</div>
@@ -64,7 +65,15 @@ export default async function AdminVenuesPage() {
                       {venue.avg_rating ? `${venue.avg_rating} ⭐` : 'N/A'}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <Button variant="ghost" size="sm">Suspender</Button>
+                      {venue.is_active ? (
+                        <form action={suspendVenue.bind(null, venue.id)} className="inline">
+                          <Button type="submit" variant="ghost" size="sm">Suspender</Button>
+                        </form>
+                      ) : (
+                        <form action={reactivateVenue.bind(null, venue.id)} className="inline">
+                          <Button type="submit" variant="ghost" size="sm">Reactivar</Button>
+                        </form>
+                      )}
                       <Button variant="outline" size="sm" className="ml-2">Ver Detalle</Button>
                     </td>
                   </tr>

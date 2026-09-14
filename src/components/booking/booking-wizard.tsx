@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 
 import { AlertCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { CheckCircle2, ChevronRight, MapPin, Calendar, Clock, CreditCard, Banknote } from "lucide-react"
+import { CheckCircle2, ChevronRight, MapPin, Calendar, Clock, CreditCard, Banknote, Info } from "lucide-react"
 
 interface BookingWizardProps {
   booking: {
@@ -144,10 +144,19 @@ export function BookingWizard({ booking }: BookingWizardProps) {
               </div>
             </div>
 
+            <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/20 rounded-lg p-3 border border-border/50">
+              <Info className="h-4 w-4 shrink-0 mt-0.5" />
+              <p>
+                <span className="font-medium text-foreground">Política de cancelación: </span>
+                cancelando con más de 6hs de anticipación te devuelven la seña; con menos de
+                6hs (y más de 1h) se pierde. Con menos de 1h no se puede cancelar.
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
-              <Button 
-                variant="outline" 
-                className="w-full" 
+              <Button
+                variant="outline"
+                className="w-full"
                 onClick={async () => {
                   setLoading(true)
                   try {

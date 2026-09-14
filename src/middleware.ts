@@ -63,8 +63,55 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
+  // [037] Interceptor de consentimiento de transferencia internacional
+  // (cláusula 5.4). Cubre dos casos: cuentas que ya existían antes de este
+  // flujo (nunca vieron la casilla de /login) y la cookie de consentimiento
+  // que se pierde en el ida y vuelta del proveedor OAuth. Va después del
+  // chequeo de arriba a propósito: sin sesión no hay nada que interceptar.
+  if (user && !CONSENT_GATE_EXEMPT.has(pathname) && !pathname.startsWith('/api/')) {
+    // Fail-open: si esta lectura extra falla, no tumbamos el sitio por eso —
+    // el chequeo de auth de arriba, que sí falla cerrado, es lo que protege
+    // de verdad. Esto es una pantalla legal, no un control de acceso.
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('intl_transfer_consent_at, is_banned')
+      .eq('id', user.id)
+      .single()
+
+    // [044] Un usuario baneado no puede loguearse en la práctica: cualquier
+    // ruta que no sea pública lo manda a la pantalla de aviso. Va antes que el
+    // consentimiento porque no tiene sentido pedirle a alguien baneado que
+    // acepte una casilla legal para seguir usando algo que ya no puede usar.
+    if (profile?.is_banned && pathname !== '/cuenta-suspendida') {
+      const bannedUrl = request.nextUrl.clone()
+      bannedUrl.pathname = '/cuenta-suspendida'
+      return NextResponse.redirect(bannedUrl)
+    }
+
+    if (profile && !profile.is_banned && !profile.intl_transfer_consent_at) {
+      const consentUrl = request.nextUrl.clone()
+      consentUrl.pathname = '/consentimiento-transferencia'
+      consentUrl.searchParams.set('redirect_to', pathname)
+      return NextResponse.redirect(consentUrl)
+    }
+  }
+
   return supabaseResponse
 }
+
+const CONSENT_GATE_EXEMPT = new Set([
+  '/login',
+  '/callback',
+  '/consentimiento-transferencia',
+  '/cuenta-suspendida',
+  '/terminos',
+  '/privacidad',
+  '/contacto',
+  '/faq',
+  '/arrepentimiento',
+  '/baja-de-servicio',
+  '/baja-de-servicio/confirmar',
+])
 
 export const config = {
   matcher: [

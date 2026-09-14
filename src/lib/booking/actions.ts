@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server"
-import { calculateCancellationPolicy, createCredit, canReschedule } from "@/lib/credits/manager"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { calculateCancellationPolicy, canReschedule } from "@/lib/booking/policy"
 
-export async function cancelBooking(bookingId: string) {
+export async function cancelBooking(bookingId: string, reason?: string) {
   const supabase = await createClient()
 
   // 1. Get user and booking
@@ -23,28 +23,44 @@ export async function cancelBooking(bookingId: string) {
     throw new Error(policy.reason)
   }
 
-  // 3. Cancelar la reserva
-  const { error: updateError } = await supabase.from("bookings")
-    .update({ 
-      status: 'cancelled',
-      cancelled_at: new Date().toISOString() 
-    })
-    .eq("id", bookingId)
+  // 3. Cancelar la reserva.
+  //
+  // Si corresponde devolución, la reserva queda marcada 'refunded' para que el
+  // Complejo la vea como pendiente de devolver: la Seña se acreditó en su
+  // cuenta, así que la devolución la ejecuta él (cláusula 6.4 de los Términos).
+  // La Plataforma no mueve ese dinero, solo registra que corresponde.
+  const debeDevolver = policy.refundType === 'refund' && policy.refundAmount > 0
+  const cancelledAt = new Date().toISOString()
+  const cancelledReason = reason?.trim() || null
+
+  // Con el cliente admin, no el normal: el trigger `protect_booking_fields`
+  // (017/014) prohíbe que un jugador cambie `payment_status` con su propio
+  // cliente, y esta cancelación necesita marcarlo 'refunded' cuando corresponde
+  // devolución. Sin esto, TODA cancelación con derecho a devolución fallaba con
+  // "Error al cancelar la reserva" — la política de más valor legal del
+  // paquete (cláusula 7.2) nunca había llegado a ejecutarse.
+  //
+  // Dos llamadas en vez de un spread condicional: el objeto que recibe .update()
+  // tiene que ser un literal para que TypeScript infiera los tipos de la columna
+  // enumerada; armarlo con spread lo ensancha a `string` y deja de compilar.
+  const admin = createAdminClient()
+  const { error: updateError } = debeDevolver
+    ? await admin.from("bookings")
+        .update({ status: 'cancelled', cancelled_at: cancelledAt, cancelled_reason: cancelledReason, payment_status: 'refunded' })
+        .eq("id", bookingId)
+    : await admin.from("bookings")
+        .update({ status: 'cancelled', cancelled_at: cancelledAt, cancelled_reason: cancelledReason })
+        .eq("id", bookingId)
 
   if (updateError) throw new Error("Error al cancelar la reserva")
 
-  // 4. Si corresponde crédito, lo creamos
-  if (policy.refundType === 'credit' && policy.creditAmount > 0) {
-    await createCredit(user.id, booking.id, booking.courts.venues.id, policy.creditAmount)
-  }
-
-  // 5. Notificar
+  // 4. Notificar
   //
   // Con `waitUntil` y no con `await`: desde que notify() dejó de esconderse en
   // un setTimeout, esperarla dejaría al usuario mirando el spinner mientras
-  // responden Resend y WhatsApp, y una caída de esos servicios haría colgar la
-  // cancelación. waitUntil mantiene viva la función serverless hasta que el
-  // envío termine, sin retrasar la respuesta.
+  // responde Resend, y una caída del servicio haría colgar la cancelación.
+  // waitUntil mantiene viva la función serverless hasta que el envío termine,
+  // sin retrasar la respuesta.
   const { notify } = await import('@/lib/notifications')
   const { waitUntil } = await import('@vercel/functions')
   waitUntil(
@@ -52,7 +68,7 @@ export async function cancelBooking(bookingId: string) {
       booking,
       user: booking.profiles,
       venue: booking.courts?.venues,
-      creditAmount: policy.creditAmount || 0
+      refundAmount: policy.refundAmount || 0
     })
   )
 
@@ -91,11 +107,21 @@ export async function rescheduleBooking(bookingId: string, newDate: string, newT
     throw new Error("El nuevo horario no está disponible")
   }
 
-  // Actualizar la reserva
-  const { error: updateError } = await supabase.from("bookings")
-    .update({ 
+  // Actualizar la reserva.
+  //
+  // Con el cliente admin, no el normal: el trigger `protect_booking_fields`
+  // (017) rechaza explícitamente que un jugador cambie `booking_date` o
+  // `start_time` con su propio cliente ("Cannot reschedule directly. Use the
+  // rescheduleBooking action") — esa es justo la protección contra que alguien
+  // reprograme saltándose la ventana de 2hs o el chequeo de disponibilidad de
+  // arriba. Esta función ES esa acción, así que tiene que pasar por el cliente
+  // que el trigger sí deja pasar.
+  const admin = createAdminClient()
+  const { error: updateError } = await admin.from("bookings")
+    .update({
       booking_date: newDate,
-      start_time: newTime
+      start_time: newTime,
+      is_rescheduled: true
     })
     .eq("id", bookingId)
 

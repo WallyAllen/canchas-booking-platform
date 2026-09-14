@@ -12,46 +12,62 @@ export interface Database {
       profiles: {
         Row: {
           id: string
-          email: string
+          email: string | null
           full_name: string | null
           phone: string | null
           avatar_url: string | null
           role: 'player' | 'venue_admin' | 'platform_admin'
-          credit_balance: number
+          terms_accepted_at: string | null
+          terms_version: string | null
+          privacy_accepted_at: string | null
+          privacy_version: string | null
+          intl_transfer_consent_at: string | null
+          intl_transfer_version: string | null
+          age_declared_at: string | null
+          is_banned: boolean
+          deleted_at: string | null
           created_at: string
           updated_at: string
         }
         Insert: {
           id: string
-          email: string
+          email?: string | null
           full_name?: string | null
           phone?: string | null
           avatar_url?: string | null
           role?: 'player' | 'venue_admin' | 'platform_admin'
-          credit_balance?: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
+          privacy_accepted_at?: string | null
+          privacy_version?: string | null
+          intl_transfer_consent_at?: string | null
+          intl_transfer_version?: string | null
+          age_declared_at?: string | null
+          is_banned?: boolean
+          deleted_at?: string | null
           created_at?: string
           updated_at?: string
         }
         Update: {
           id?: string
-          email?: string
+          email?: string | null
           full_name?: string | null
           phone?: string | null
           avatar_url?: string | null
           role?: 'player' | 'venue_admin' | 'platform_admin'
-          credit_balance?: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
+          privacy_accepted_at?: string | null
+          privacy_version?: string | null
+          intl_transfer_consent_at?: string | null
+          intl_transfer_version?: string | null
+          age_declared_at?: string | null
+          is_banned?: boolean
+          deleted_at?: string | null
           created_at?: string
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "profiles_id_fkey"
-            columns: ["id"]
-            isOneToOne: true
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          }
-        ]
+        Relationships: []
       }
       venues: {
         Row: {
@@ -264,7 +280,7 @@ export interface Database {
           total_price: number
           deposit_amount: number | null
           deposit_method: 'mercadopago' | 'transfer' | 'cash' | null
-          payment_status: 'pending' | 'awaiting_verification' | 'paid' | 'refunded' | 'credited'
+          payment_status: 'pending' | 'awaiting_verification' | 'paid' | 'refunded'
           status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
           source: 'platform' | 'manual'
           mp_payment_id: string | null
@@ -287,7 +303,7 @@ export interface Database {
           total_price: number
           deposit_amount?: number | null
           deposit_method?: 'mercadopago' | 'transfer' | 'cash' | null
-          payment_status?: 'pending' | 'awaiting_verification' | 'paid' | 'refunded' | 'credited'
+          payment_status?: 'pending' | 'awaiting_verification' | 'paid' | 'refunded'
           status?: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
           source?: 'platform' | 'manual'
           mp_payment_id?: string | null
@@ -310,7 +326,7 @@ export interface Database {
           total_price?: number
           deposit_amount?: number | null
           deposit_method?: 'mercadopago' | 'transfer' | 'cash' | null
-          payment_status?: 'pending' | 'awaiting_verification' | 'paid' | 'refunded' | 'credited'
+          payment_status?: 'pending' | 'awaiting_verification' | 'paid' | 'refunded'
           status?: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
           source?: 'platform' | 'manual'
           mp_payment_id?: string | null
@@ -391,74 +407,6 @@ export interface Database {
           },
           {
             foreignKeyName: "reviews_venue_id_fkey"
-            columns: ["venue_id"]
-            isOneToOne: false
-            referencedRelation: "venues"
-            referencedColumns: ["id"]
-          }
-        ]
-      }
-      credits: {
-        Row: {
-          id: string
-          user_id: string
-          booking_id: string
-          venue_id: string
-          amount: number
-          status: 'available' | 'used' | 'expired'
-          expires_at: string
-          used_at: string | null
-          locked_for_booking_id: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          user_id: string
-          booking_id: string
-          venue_id: string
-          amount: number
-          status?: 'available' | 'used' | 'expired'
-          expires_at: string
-          used_at?: string | null
-          locked_for_booking_id?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          user_id?: string
-          booking_id?: string
-          venue_id?: string
-          amount?: number
-          status?: 'available' | 'used' | 'expired'
-          expires_at?: string
-          used_at?: string | null
-          locked_for_booking_id?: string | null
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "credits_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "credits_locked_for_booking_id_fkey"
-            columns: ["locked_for_booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "credits_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "credits_venue_id_fkey"
             columns: ["venue_id"]
             isOneToOne: false
             referencedRelation: "venues"
@@ -612,7 +560,7 @@ export interface Database {
       notification_outbox: {
         Row: {
           id: string
-          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome'
+          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement'
           payload: Json
           status: 'pending' | 'sent' | 'failed'
           attempts: number
@@ -623,7 +571,7 @@ export interface Database {
         }
         Insert: {
           id?: string
-          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome'
+          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement'
           payload: Json
           status?: 'pending' | 'sent' | 'failed'
           attempts?: number
@@ -645,6 +593,55 @@ export interface Database {
         }
         Relationships: []
       }
+      /** Migración 041: intake de Arrepentimiento y Baja de Servicio (Disp. 954/2025). */
+      service_requests: {
+        Row: {
+          id: string
+          kind: 'arrepentimiento' | 'baja_servicio'
+          email: string
+          message: string | null
+          tracking_code: string
+          confirm_token: string | null
+          status: 'pending' | 'confirmed' | 'completed' | 'failed'
+          user_id: string | null
+          ip: string | null
+          user_agent: string | null
+          created_at: string
+          confirmed_at: string | null
+          completed_at: string | null
+        }
+        Insert: {
+          id?: string
+          kind: 'arrepentimiento' | 'baja_servicio'
+          email: string
+          message?: string | null
+          tracking_code: string
+          confirm_token?: string | null
+          status?: 'pending' | 'confirmed' | 'completed' | 'failed'
+          user_id?: string | null
+          ip?: string | null
+          user_agent?: string | null
+          created_at?: string
+          confirmed_at?: string | null
+          completed_at?: string | null
+        }
+        Update: {
+          id?: string
+          kind?: 'arrepentimiento' | 'baja_servicio'
+          email?: string
+          message?: string | null
+          tracking_code?: string
+          confirm_token?: string | null
+          status?: 'pending' | 'confirmed' | 'completed' | 'failed'
+          user_id?: string | null
+          ip?: string | null
+          user_agent?: string | null
+          created_at?: string
+          confirmed_at?: string | null
+          completed_at?: string | null
+        }
+        Relationships: []
+      }
       rate_limits: {
         Row: {
           key: string
@@ -663,9 +660,136 @@ export interface Database {
         }
         Relationships: []
       }
+      /** Migración 037: bitácora de solo-agregado de consentimientos. */
+      user_consents: {
+        Row: {
+          id: string
+          user_id: string
+          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          granted: boolean
+          document_version: string
+          document_sha256: string
+          checkbox_text: string
+          occurred_at: string
+          ip: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          granted: boolean
+          document_version: string
+          document_sha256: string
+          checkbox_text: string
+          occurred_at?: string
+          ip?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          kind?: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          granted?: boolean
+          document_version?: string
+          document_sha256?: string
+          checkbox_text?: string
+          occurred_at?: string
+          ip?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_consents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      admin_audit_log: {
+        Row: {
+          id: string
+          admin_id: string
+          action: string
+          target_table: string
+          target_id: string | null
+          metadata: Record<string, unknown>
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          admin_id: string
+          action: string
+          target_table: string
+          target_id?: string | null
+          metadata?: Record<string, unknown>
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          admin_id?: string
+          action?: string
+          target_table?: string
+          target_id?: string | null
+          metadata?: Record<string, unknown>
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_log_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      /** Migración 038: solo full_name y phone, solo de reservas vivas del complejo de quien consulta. */
+      venue_booking_contacts: {
+        Row: {
+          booking_id: string
+          venue_id: string
+          full_name: string | null
+          phone: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_booking_contacts_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_booking_contacts_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      /** Migración 015, acotada en la 038: identidad pública de quienes publicaron una reseña. */
+      public_user_profiles: {
+        Row: {
+          id: string
+          full_name: string | null
+          avatar_url: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "public_user_profiles_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Functions: {
       /** Migración 020: turnos ya ocupados de un complejo en una fecha. */
@@ -697,7 +821,8 @@ export interface Database {
       }
     }
     Enums: {
-      [_ in never]: never
+      /** Migración 037. */
+      consent_kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
     }
     CompositeTypes: {
       [_ in never]: never

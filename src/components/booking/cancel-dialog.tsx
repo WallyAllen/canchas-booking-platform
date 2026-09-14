@@ -26,12 +26,13 @@ export function CancelDialog({ booking, onCancelSuccess }: CancelDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [confirmChecked, setConfirmChecked] = useState(false)
+  const [reason, setReason] = useState("")
 
   // Calc diff hours directly on client for display
   const diffHours = hoursUntilBooking(booking.booking_date, booking.start_time)
   
   const canCancel = diffHours > 1
-  const givesCredit = diffHours >= 6
+  const givesRefund = diffHours >= 6
   const depositAmount = Math.ceil(booking.total_price * 0.3)
 
   const handleCancel = async () => {
@@ -42,7 +43,7 @@ export function CancelDialog({ booking, onCancelSuccess }: CancelDialogProps) {
       const res = await fetch(`/api/booking/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: booking.id })
+        body: JSON.stringify({ bookingId: booking.id, reason: reason.trim() || undefined })
       })
       
       const data = await res.json()
@@ -88,12 +89,12 @@ export function CancelDialog({ booking, onCancelSuccess }: CancelDialogProps) {
               <AlertCircle className="h-5 w-5 shrink-0" />
               <p>No podés cancelar esta reserva porque falta menos de 1 hora para el partido.</p>
             </div>
-          ) : givesCredit ? (
+          ) : givesRefund ? (
             <div className="bg-green-50 text-green-800 p-4 rounded-lg flex gap-3 text-sm border border-green-200">
               <AlertCircle className="h-5 w-5 shrink-0" />
               <div>
                 <p className="font-semibold mb-1">Cancelación con Anticipación (&gt; 6hs)</p>
-                <p>Al cancelar ahora, recibirás <strong>${depositAmount.toLocaleString('es-AR')} en Créditos</strong> en tu cuenta para usar en tu próxima reserva.</p>
+                <p>Al cancelar ahora, el complejo te devuelve <strong>${depositAmount.toLocaleString('es-AR')}</strong> al mismo medio de pago, dentro de los 10 días hábiles.</p>
               </div>
             </div>
           ) : (
@@ -107,10 +108,27 @@ export function CancelDialog({ booking, onCancelSuccess }: CancelDialogProps) {
           )}
 
           {canCancel && (
-            <div className="flex items-start space-x-2 mt-6">
-              <input 
+            <div className="mt-6 space-y-2">
+              <label htmlFor="cancel-reason" className="text-sm font-medium">
+                Motivo (opcional)
+              </label>
+              <textarea
+                id="cancel-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={280}
+                rows={2}
+                placeholder="¿Por qué cancelás? Nos ayuda a mejorar."
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm resize-none"
+              />
+            </div>
+          )}
+
+          {canCancel && (
+            <div className="flex items-start space-x-2 mt-4">
+              <input
                 type="checkbox"
-                id="terms" 
+                id="terms"
                 checked={confirmChecked} 
                 onChange={(e) => setConfirmChecked(e.target.checked)}
                 className="mt-1"

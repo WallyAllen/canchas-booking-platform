@@ -102,6 +102,17 @@ export function useUser() {
     })
   }
 
+  /**
+   * Login por email+contraseña. Solo sirve contra cuentas que ya tienen
+   * contraseña seteada (hoy, las de `seed.sql`): no hay alta por password en
+   * ningún lado, así que esto no le abre una puerta nueva a un usuario real
+   * — únicamente permite loguearse sin OAuth a algo que ya existía.
+   */
+  const signInWithPassword = async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+  }
+
   const signOut = async () => {
     await supabase.auth.signOut()
     router.push('/')
@@ -113,6 +124,7 @@ export function useUser() {
     isLoading,
     signInWithGoogle,
     signInWithFacebook,
+    signInWithPassword,
     signOut
   }
 }

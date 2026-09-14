@@ -1,10 +1,28 @@
+-- Sin esto, los UPDATE de rol de abajo chocan con protect_profile_fields: la
+-- función solo deja pasar cambios de role/consentimiento cuando auth.role()
+-- devuelve 'service_role', y ese valor lo pone PostgREST por request —
+-- corriendo este archivo a mano por psql/CLI esa GUC nunca se setea sola.
+SET request.jwt.claim.role = 'service_role';
+
 -- Create test users in auth.users
 -- Password is 'password123' for all users
-INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
-VALUES 
-    ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'player@elpotrero.ar', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Juan Jugador"}', NOW(), NOW()),
-    ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@laredonda.com', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Carlos Admin"}', NOW(), NOW()),
-    ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'platform@elpotrero.ar', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Admin Plataforma"}', NOW(), NOW());
+--
+-- Las siete columnas de token (confirmation_token, recovery_token, etc.) van
+-- explícitas en '' y no NULL: GoTrue las escanea como string al validar
+-- password grant, y un NULL ahí revienta CUALQUIER login por password contra
+-- este seed con "Scan error... converting NULL to string is unsupported".
+-- No lo detectan ni tsc ni los tests porque es un error de runtime de GoTrue,
+-- no del código de la app.
+INSERT INTO auth.users (
+    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, phone_change, phone_change_token
+)
+VALUES
+    ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'player@elpotrero.ar', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Juan Jugador"}', NOW(), NOW(), '', '', '', '', '', '', ''),
+    ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@laredonda.com', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Carlos Admin"}', NOW(), NOW(), '', '', '', '', '', '', ''),
+    ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'platform@elpotrero.ar', crypt('password123', gen_salt('bf')), NOW(), '{"full_name": "Admin Plataforma"}', NOW(), NOW(), '', '', '', '', '', '', '');
 
 -- Update profiles with roles (profiles were created by trigger)
 UPDATE public.profiles SET role = 'player' WHERE id = '00000000-0000-0000-0000-000000000001';
@@ -52,7 +70,9 @@ VALUES
     ('ffff5555-ffff-5555-ffff-5555ffff5555', '00000000-0000-0000-0000-000000000001', 'bbbb2222-bbbb-2222-bbbb-2222bbbb2222', CURRENT_DATE - INTERVAL '5 days', '18:00:00', '19:00:00', 20000.00, 6000.00, 'cash', 'paid', 'completed'),
     ('ffff6666-ffff-6666-ffff-6666ffff6666', '00000000-0000-0000-0000-000000000001', 'cccc1111-cccc-1111-cccc-1111cccc1111', CURRENT_DATE - INTERVAL '7 days', '20:00:00', '21:00:00', 18000.00, 5400.00, 'mercadopago', 'paid', 'completed'),
     ('ffff7777-ffff-7777-ffff-7777ffff7777', '00000000-0000-0000-0000-000000000001', 'cccc2222-cccc-2222-cccc-2222cccc2222', CURRENT_DATE + INTERVAL '3 days', '22:00:00', '23:00:00', 18000.00, 5400.00, 'mercadopago', 'refunded', 'cancelled'),
-    ('ffff8888-ffff-8888-ffff-8888ffff8888', '00000000-0000-0000-0000-000000000001', 'dddd1111-dddd-1111-dddd-1111dddd1111', CURRENT_DATE + INTERVAL '4 days', '16:00:00', '17:30:00', 25000.00, 7500.00, 'mercadopago', 'credited', 'cancelled'),
+    -- Era 'credited': el sistema de créditos se eliminó (036), la seña de una
+    -- cancelación se devuelve en dinero ('refunded'), nunca como crédito.
+    ('ffff8888-ffff-8888-ffff-8888ffff8888', '00000000-0000-0000-0000-000000000001', 'dddd1111-dddd-1111-dddd-1111dddd1111', CURRENT_DATE + INTERVAL '4 days', '16:00:00', '17:30:00', 25000.00, 7500.00, 'mercadopago', 'refunded', 'cancelled'),
     ('ffff9999-ffff-9999-ffff-9999ffff9999', '00000000-0000-0000-0000-000000000001', 'eeee1111-eeee-1111-eeee-1111eeee1111', CURRENT_DATE - INTERVAL '2 days', '14:00:00', '15:00:00', 10000.00, 3000.00, 'cash', 'paid', 'no_show'),
     ('ffff0000-ffff-0000-ffff-0000ffff0000', '00000000-0000-0000-0000-000000000001', 'eeee2222-eeee-2222-eeee-2222eeee2222', CURRENT_DATE - INTERVAL '10 days', '21:00:00', '22:00:00', 15000.00, 4500.00, 'mercadopago', 'paid', 'completed');
 
@@ -65,7 +85,5 @@ VALUES
     ('00000000-0000-0000-0000-000000000001', '33333333-3333-3333-3333-333333333333', 'ffff6666-ffff-6666-ffff-6666ffff6666', 5, 'Ideal para días de lluvia, no resbala nada.', NULL),
     ('00000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'ffff0000-ffff-0000-ffff-0000ffff0000', 4, 'Cancha prolija y buen precio.', '¡Gracias!');
 
--- Credits
-INSERT INTO public.credits (user_id, booking_id, amount, status, expires_at)
-VALUES
-    ('00000000-0000-0000-0000-000000000001', 'ffff8888-ffff-8888-ffff-8888ffff8888', 7500.00, 'available', CURRENT_DATE + INTERVAL '90 days');
+-- Sin bloque de créditos: la tabla public.credits se eliminó en la migración
+-- 036 junto con todo el sistema de créditos de plataforma.

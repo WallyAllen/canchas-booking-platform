@@ -5,17 +5,37 @@ import { useEffect, useState, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useUser } from "@/hooks/useUser"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, AlertCircle } from "lucide-react"
+import { CONSENT_CHECKBOX_TEXT } from "@/lib/legal/documents"
+import { PENDING_CONSENT_COOKIE, serializePendingConsent } from "@/lib/legal/pending-consent"
+
+// Se escribe justo antes de disparar el OAuth: el proveedor externo redirige
+// de vuelta a /callback en una navegación nueva, así que no hay otra forma de
+// llevar el estado de las casillas hasta el servidor. Vive 10 minutos, lo que
+// alcanza de sobra para el ida y vuelta con Google o Facebook.
+function setPendingConsentCookie(terms: boolean, intlTransfer: boolean, ageDeclaration: boolean) {
+  const value = serializePendingConsent({ terms, intlTransfer, ageDeclaration })
+  const secure = window.location.protocol === "https:" ? "; Secure" : ""
+  document.cookie = `${PENDING_CONSENT_COOKIE}=${value}; path=/; max-age=600; SameSite=Lax${secure}`
+}
 
 function LoginForm() {
-  const { user, isLoading, signInWithGoogle, signInWithFacebook } = useUser()
+  const { user, isLoading, signInWithGoogle, signInWithFacebook, signInWithPassword } = useUser()
   const router = useRouter()
   const searchParams = useSearchParams()
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [isFacebookLoading, setIsFacebookLoading] = useState(false)
+  const [devEmail, setDevEmail] = useState("")
+  const [devPassword, setDevPassword] = useState("")
+  const [isDevLoading, setIsDevLoading] = useState(false)
+  // Ninguna preseleccionada: es un acto propio del usuario, no un default.
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [acceptedIntlTransfer, setAcceptedIntlTransfer] = useState(false)
+  const [declaredAge, setDeclaredAge] = useState(false)
+  const canContinue = acceptedTerms && acceptedIntlTransfer && declaredAge
   const nextUrl = searchParams.get("next") || "/"
   const errorParam = searchParams.get("error")
 
@@ -32,6 +52,8 @@ function LoginForm() {
   }, [user, isLoading, router, nextUrl])
 
   const handleGoogleLogin = async () => {
+    if (!canContinue) return
+    setPendingConsentCookie(acceptedTerms, acceptedIntlTransfer, declaredAge)
     setIsGoogleLoading(true)
     try {
       await signInWithGoogle(nextUrl)
@@ -42,12 +64,32 @@ function LoginForm() {
   }
 
   const handleFacebookLogin = async () => {
+    if (!canContinue) return
+    setPendingConsentCookie(acceptedTerms, acceptedIntlTransfer, declaredAge)
     setIsFacebookLoading(true)
     try {
       await signInWithFacebook(nextUrl)
     } catch {
       setErrorMsg("Ocurrió un error al intentar iniciar sesión con Facebook.")
       setIsFacebookLoading(false)
+    }
+  }
+
+  /**
+   * Login por password: solo entra a cuentas que ya existen (no hay alta por
+   * este camino), así que no necesita las casillas de consentimiento — esas
+   * rigen el alta, y acá no hay alta. Sin esto, no había forma de probar la
+   * UI logueado sin depender de una app de OAuth real registrada.
+   */
+  const handleDevPasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsDevLoading(true)
+    setErrorMsg(null)
+    try {
+      await signInWithPassword(devEmail, devPassword)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "No se pudo iniciar sesión.")
+      setIsDevLoading(false)
     }
   }
 
@@ -86,11 +128,47 @@ function LoginForm() {
               <div className="text-sm opacity-90">{errorMsg}</div>
             </div>
           )}
+          <div className="space-y-3 rounded-md border border-border/50 p-3">
+            <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+              />
+              <span>
+                Acepto los{" "}
+                <Link href="/terminos" target="_blank" className="underline hover:text-foreground transition-colors">Términos y Condiciones</Link>
+                {" "}y la{" "}
+                <Link href="/privacidad" target="_blank" className="underline hover:text-foreground transition-colors">Política de Privacidad</Link>
+                {" "}de El Potrero.
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                checked={acceptedIntlTransfer}
+                onChange={(e) => setAcceptedIntlTransfer(e.target.checked)}
+              />
+              <span>{CONSENT_CHECKBOX_TEXT.transferenciaInternacional}</span>
+            </label>
+            <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                checked={declaredAge}
+                onChange={(e) => setDeclaredAge(e.target.checked)}
+              />
+              <span>{CONSENT_CHECKBOX_TEXT.mayoriaDeEdad}</span>
+            </label>
+          </div>
+
           <Button
             variant="outline"
             className="w-full h-12 text-base font-normal flex items-center justify-center gap-3"
             onClick={handleGoogleLogin}
-            disabled={isGoogleLoading || isFacebookLoading}
+            disabled={isGoogleLoading || isFacebookLoading || !canContinue}
           >
             {isGoogleLoading ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -109,7 +187,7 @@ function LoginForm() {
             variant="outline"
             className="w-full h-12 text-base font-normal flex items-center justify-center gap-3 bg-[#1877F2] text-white hover:bg-[#1877F2]/90 hover:text-white border-transparent"
             onClick={handleFacebookLogin}
-            disabled={isGoogleLoading || isFacebookLoading}
+            disabled={isGoogleLoading || isFacebookLoading || !canContinue}
           >
             {isFacebookLoading ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -120,16 +198,36 @@ function LoginForm() {
             )}
             Continuar con Facebook
           </Button>
+
+          {process.env.NODE_ENV !== "production" && (
+            <div className="space-y-2 rounded-md border border-dashed border-amber-500/40 bg-amber-500/5 p-3">
+              <p className="text-xs font-medium text-amber-600 dark:text-amber-500">
+                Solo desarrollo — login por email/contraseña para cuentas existentes (seed.sql)
+              </p>
+              <form onSubmit={handleDevPasswordLogin} className="space-y-2">
+                <input
+                  type="email"
+                  required
+                  placeholder="email@ejemplo.com"
+                  value={devEmail}
+                  onChange={(e) => setDevEmail(e.target.value)}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  placeholder="Contraseña"
+                  value={devPassword}
+                  onChange={(e) => setDevPassword(e.target.value)}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                />
+                <Button type="submit" variant="outline" size="sm" className="w-full" disabled={isDevLoading}>
+                  {isDevLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrar (dev)"}
+                </Button>
+              </form>
+            </div>
+          )}
         </CardContent>
-        <CardFooter className="flex justify-center border-t border-border/50 pt-6">
-          <p className="text-center text-xs text-muted-foreground px-6">
-            Al continuar, aceptás los{" "}
-            <Link href="/terminos" className="underline hover:text-foreground transition-colors">Términos y Condiciones</Link>
-            {" "}y la{" "}
-            <Link href="/privacidad" className="underline hover:text-foreground transition-colors">Política de Privacidad</Link>
-            .
-          </p>
-        </CardFooter>
       </Card>
     </div>
   )

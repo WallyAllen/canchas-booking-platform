@@ -40,6 +40,8 @@ export type CreatePendingBookingInput = z.infer<typeof CreatePendingBookingSchem
 /** Validates the cancellation request from a user */
 export const CancelBookingSchema = z.object({
   bookingId: UUIDSchema,
+  /** Motivo opcional que tipea el usuario al cancelar (5.3 del plan). */
+  reason: z.string().trim().max(280, 'Motivo demasiado largo').optional(),
 })
 export type CancelBookingInput = z.infer<typeof CancelBookingSchema>
 

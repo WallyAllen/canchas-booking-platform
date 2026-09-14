@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Check, X, CreditCard, Receipt } from "lucide-react"
+import { MoreHorizontal, Check, X, CreditCard, Receipt, UserX } from "lucide-react"
 import {
   updateBookingStatus,
   updatePaymentStatus,
@@ -81,6 +81,12 @@ export function BookingActions({ bookingId, status, paymentStatus }: { bookingId
           <DropdownMenuItem onClick={() => handleStatusChange('completed')}>
             <Check className="mr-2 h-4 w-4" />
             Marcar Completada
+          </DropdownMenuItem>
+        )}
+        {status !== 'no_show' && status !== 'completed' && status !== 'cancelled' && (
+          <DropdownMenuItem onClick={() => handleStatusChange('no_show')} className="text-amber-600">
+            <UserX className="mr-2 h-4 w-4" />
+            Marcar No-show
           </DropdownMenuItem>
         )}
         {paymentStatus !== 'paid' && status !== 'cancelled' && (

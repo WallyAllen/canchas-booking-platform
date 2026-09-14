@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Shield, Trash2, CheckCircle } from "lucide-react"
+import { Shield, Trash2 } from "lucide-react"
+import { deleteReview } from "./actions"
 
 export const dynamic = 'force-dynamic'
 
@@ -48,12 +49,11 @@ export default async function AdminModerationPage() {
               </div>
 
               <div className="flex items-start gap-2 border-t pt-4 md:border-t-0 md:pt-0 md:border-l md:pl-6">
-                <Button variant="outline" size="sm" className="text-green-600 hover:text-green-700 hover:bg-green-50">
-                  <CheckCircle className="h-4 w-4 mr-2" /> Aprobar
-                </Button>
-                <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50">
-                  <Trash2 className="h-4 w-4 mr-2" /> Eliminar
-                </Button>
+                <form action={deleteReview.bind(null, review.id)}>
+                  <Button type="submit" variant="outline" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50">
+                    <Trash2 className="h-4 w-4 mr-2" /> Eliminar
+                  </Button>
+                </form>
               </div>
             </CardContent>
           </Card>

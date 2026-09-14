@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { makeVenueAdmin, banUser, unbanUser } from "./actions"
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,6 @@ export default async function AdminUsersPage() {
                 <tr>
                   <th className="px-6 py-4 font-medium">Usuario</th>
                   <th className="px-6 py-4 font-medium">Rol</th>
-                  <th className="px-6 py-4 font-medium">Créditos</th>
                   <th className="px-6 py-4 font-medium">Registro</th>
                   <th className="px-6 py-4 font-medium text-right">Acciones</th>
                 </tr>
@@ -48,24 +48,38 @@ export default async function AdminUsersPage() {
                       <div className="text-xs text-muted-foreground">{profile.phone}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant={
-                        profile.role === 'platform_admin' ? 'destructive' :
-                        profile.role === 'venue_admin' ? 'default' : 'secondary'
-                      } className="capitalize">
-                        {profile.role}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4 font-medium">
-                      ${profile.credit_balance?.toLocaleString('es-AR') || 0}
+                      <div className="flex items-center gap-2">
+                        <Badge variant={
+                          profile.role === 'platform_admin' ? 'destructive' :
+                          profile.role === 'venue_admin' ? 'default' : 'secondary'
+                        } className="capitalize">
+                          {profile.role}
+                        </Badge>
+                        {profile.is_banned && (
+                          <Badge variant="destructive">Baneado</Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {new Date(profile.created_at).toLocaleDateString('es-AR')}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {profile.role === 'player' && (
-                        <Button variant="outline" size="sm" className="mr-2">Hacer Venue Admin</Button>
+                      {profile.role === 'player' && !profile.is_banned && (
+                        <form action={makeVenueAdmin.bind(null, profile.id)} className="inline">
+                          <Button type="submit" variant="outline" size="sm" className="mr-2">Hacer Venue Admin</Button>
+                        </form>
                       )}
-                      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">Ban</Button>
+                      {profile.role !== 'platform_admin' && (
+                        profile.is_banned ? (
+                          <form action={unbanUser.bind(null, profile.id)} className="inline">
+                            <Button type="submit" variant="ghost" size="sm">Desbanear</Button>
+                          </form>
+                        ) : (
+                          <form action={banUser.bind(null, profile.id)} className="inline">
+                            <Button type="submit" variant="ghost" size="sm" className="text-destructive hover:text-destructive">Ban</Button>
+                          </form>
+                        )
+                      )}
                     </td>
                   </tr>
                 ))}
