@@ -1,20 +1,17 @@
 /** Timezone for Argentina (used for all date/time formatting). */
 export const TZ = 'America/Argentina/Buenos_Aires'
 
+/** `en-CA` formatea directo como `aaaa-mm-dd`, sin partir el texto de `es-AR`. */
+const DATE_IN_ARGENTINA = new Intl.DateTimeFormat('en-CA', { timeZone: TZ })
+
 /**
  * Returns today's date in YYYY-MM-DD format using Argentina timezone.
  *
  * Usá esto y no `new Date().toISOString().split('T')[0]`, que da la fecha de
- * UTC: desde las 21 h de Argentina ya es el día siguiente. `en-CA` formatea
- * directo como `aaaa-mm-dd`, sin depender del orden del formato argentino.
+ * UTC: desde las 21 h de Argentina ya es el día siguiente.
  */
 export function todayArgentina(): string {
-  return new Date().toLocaleDateString('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
+  return DATE_IN_ARGENTINA.format(new Date())
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
