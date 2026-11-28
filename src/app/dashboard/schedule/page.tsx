@@ -39,8 +39,9 @@ export default async function SchedulePage({
     .eq("booking_date", currentDate)
 
   // B1: las horas de la grilla salen de las tarifas, como en la grilla pública.
+  // B3: el precio sugerido de la reserva manual sale de las mismas filas.
   const { data: rulesData } = await supabase.from("pricing_rules")
-    .select("court_id, day_of_week, start_time, end_time")
+    .select("court_id, day_of_week, start_time, end_time, price, promo_price, is_promo_active")
     .in("court_id", courtIds)
   const pricingRules = rulesData || []
 
