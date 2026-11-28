@@ -14,6 +14,11 @@ export function todayArgentina(): string {
   return DATE_IN_ARGENTINA.format(new Date())
 }
 
+/** Fecha `aaaa-mm-dd` en Argentina de un instante, por ejemplo un `created_at` (UTC). */
+export function toArgentinaDate(instant: string | Date): string {
+  return DATE_IN_ARGENTINA.format(new Date(instant))
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 function isLeapYear(year: number): boolean {

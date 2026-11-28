@@ -1,9 +1,10 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { balanceDueOn, depositCollectedInMonth } from "@/lib/booking/panelMetrics"
 import { bookingStatusLabel } from "@/lib/booking/statusLabels"
 import { todayArgentina } from "@/lib/utils/dates"
-import { MetricCard } from "@/components/dashboard/metric-card"
-import { Calendar as CalendarIcon, CheckCircle, Clock, TrendingUp, AlertCircle } from "lucide-react"
+import { OverviewMetrics } from "@/components/dashboard/overview-metrics"
+import { AlertCircle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -54,9 +55,10 @@ export default async function DashboardOverview() {
   const today = todayArgentina()
   const todayBookings = bookings.filter((b: import("@/types/domain").Booking) => b.booking_date === today && b.status !== 'cancelled')
 
-  const revenue = bookings
-    .filter((b: import("@/types/domain").Booking) => b.status === 'confirmed' || b.payment_status === 'paid')
-    .reduce((acc: number, curr: import("@/types/domain").Booking) => acc + (curr.total_price || 0), 0)
+  // B6: antes "Ingresos estimados" sumaba el total histórico de todo lo
+  // confirmado o pagado, sin separar la seña cobrada del saldo en el lugar.
+  const depositThisMonth = depositCollectedInMonth(bookings, today.slice(0, 7))
+  const balanceToday = balanceDueOn(bookings, today)
 
   // Últimas 5 reservas
   const recentBookings = bookings.slice(0, 5)
@@ -68,32 +70,13 @@ export default async function DashboardOverview() {
         <p className="text-muted-foreground">Aquí está el resumen de tu complejo al día de hoy.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          title="Reservas de Hoy"
-          value={todayBookings.length.toString()}
-          icon={CalendarIcon}
-          description="Partidos programados para hoy"
-        />
-        <MetricCard
-          title="Total Reservas"
-          value={bookings.length.toString()}
-          icon={CheckCircle}
-          description="Reservas históricas"
-        />
-        <MetricCard
-          title="Ingresos Estimados"
-          value={`$${revenue.toLocaleString('es-AR')}`}
-          icon={TrendingUp}
-          description="Total generado en reservas"
-        />
-        <MetricCard
-          title="Canchas Activas"
-          value={venue.courts?.filter((c: import("@/types/domain").Court) => c.is_active).length.toString() || "0"}
-          icon={Clock}
-          description="Habilitadas para reservas online"
-        />
-      </div>
+      <OverviewMetrics
+        todayCount={todayBookings.length}
+        totalCount={bookings.length}
+        depositThisMonth={depositThisMonth}
+        balanceToday={balanceToday}
+        activeCourts={venue.courts?.filter((c: import("@/types/domain").Court) => c.is_active).length ?? 0}
+      />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="col-span-4">
