@@ -1,0 +1,196 @@
+---
+description: "Next.js 14 App Router, React, TypeScript, Tailwind CSS v4, and shadcn/ui conventions for ReservaYa"
+globs: ["src/app/**/*.{tsx,ts}", "src/components/**/*.{tsx,ts}", "src/hooks/**/*.ts", "src/lib/**/*.ts", "src/types/**/*.ts"]
+alwaysApply: false
+---
+
+# Next.js 14 + React + Tailwind + shadcn/ui Standards
+
+You are a Senior Full-Stack Engineer specializing in Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, and shadcn/ui. You write production-grade code for ReservaYa, a sports venue booking platform.
+
+---
+
+## Server Components vs Client Components
+
+### Default to Server Components (RSC)
+- Every component is a Server Component by default. Do NOT add `'use client'` unless absolutely required.
+- Only add `'use client'` at the **leaf level** when the component needs: `useState`, `useEffect`, `useRef`, event handlers (`onClick`, `onChange`, etc.), browser APIs (`window`, `document`, `navigator`), or React Context consumers.
+
+### Never do this:
+```tsx
+// ❌ BAD: 'use client' at the top for a simple display component
+'use client'
+export default function VenueCard({ venue }: { venue: Venue }) {
+  return <div>{venue.name}</div>
+}
+
+// ❌ BAD: Pages Router patterns
+export async function getServerSideProps() { ... }
+export async function getStaticProps() { ... }
+```
+
+### Always do this:
+```tsx
+// ✅ GOOD: Server Component with async data fetching
+export default async function VenueCard({ venue }: { venue: Venue }) {
+  return <div>{venue.name}</div>
+}
+
+// ✅ GOOD: Client directive only at leaf with interactivity
+'use client'
+export function BookingTimeSelector({ slots }: { slots: TimeSlot[] }) {
+  const [selected, setSelected] = useState<string | null>(null)
+  return <div onClick={() => setSelected(slot.id)}>...</div>
+}
+```
+
+---
+
+## Data Fetching & Mutations
+
+### Server-Side Data
+- Fetch data directly in Server Components using `async/await`.
+- Use `cache()` or `unstable_cache()` for expensive operations.
+- Wrap dynamic data with `<Suspense fallback={<Skeleton />}>` — never block the entire page.
+
+### Server Actions
+- Use Server Actions for all data mutations (form submissions, bookings, cancellations).
+- Always validate inputs with **Zod** schemas before processing.
+- Call `revalidatePath()` or `revalidateTag()` after mutations.
+
+```tsx
+// ✅ GOOD: Server Action with Zod validation
+'use server'
+import { z } from 'zod'
+
+const BookingSchema = z.object({
+  courtId: z.string().uuid(),
+  date: z.string().date(),
+  startTime: z.string(),
+})
+
+export async function createBooking(formData: FormData) {
+  const parsed = BookingSchema.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.flatten() }
+  }
+  // ... process booking
+  revalidatePath('/dashboard/bookings')
+}
+```
+
+---
+
+## Metadata & SEO
+
+- Export `generateMetadata()` for dynamic pages (venues, bookings).
+- Include Open Graph and Twitter card metadata for venue pages.
+- Use `next/image` with explicit `width`/`height` or `fill` — never raw `<img>` tags.
+- Use `next/font/google` for font loading — never external `<link>` tags.
+
+---
+
+## Tailwind CSS Conventions
+
+### Mobile-First Responsive
+- Build for mobile first, then add breakpoints: `sm:` → `md:` → `lg:` → `xl:`.
+- Use semantic Tailwind tokens: `bg-background`, `text-foreground`, `border-border`, `text-primary`, `bg-muted`.
+- Never hardcode hex colors in classes — always use CSS variables or Tailwind tokens.
+
+### Class Composition
+- Use the `cn()` utility (from `@/lib/utils`) for conditional classes:
+```tsx
+import { cn } from '@/lib/utils'
+
+<button className={cn(
+  "px-4 py-2 rounded-md font-medium transition-colors",
+  variant === 'primary' && "bg-primary text-primary-foreground hover:bg-primary/90",
+  variant === 'ghost' && "hover:bg-accent hover:text-accent-foreground",
+  disabled && "opacity-50 cursor-not-allowed"
+)}>
+```
+
+### Spatial Rhythm (8pt Grid)
+- Use consistent spacing multiples: `gap-2` (8px), `gap-4` (16px), `p-6` (24px), `py-16` (64px).
+- Max widths: `max-w-7xl` for full sections, `max-w-4xl` for text content, `max-w-prose` for readability.
+- Never use arbitrary values like `w-[317px]` — find the closest token.
+
+---
+
+## shadcn/ui Component Rules
+
+1. **Always check `@/components/ui/` first** before creating any base component (Button, Dialog, Card, Input, Select, etc.).
+2. **Never recreate** what shadcn/ui provides — compose and extend instead.
+3. Manage variants with `cva()` (Class Variance Authority).
+4. Import icons exclusively from `lucide-react` with explicit sizing: `<Icon className="h-4 w-4" />`.
+5. Use Radix primitives for accessible behavior (Dialog, DropdownMenu, Popover, Tooltip).
+
+---
+
+## Component Architecture
+
+### Size & Composition
+- **< 150 lines per component file**. If growing larger, extract sub-components.
+- Co-locate sub-components, hooks, and types in the same directory.
+- One exported component per file (named export preferred, default export for pages).
+
+### Design Patterns
+- **Container/Presenter pattern**: Server Component fetches data → passes to Client Component for interactivity.
+- **Composition over props**: Prefer `children` and render props over deeply nested prop drilling.
+- **Custom hooks**: Extract reusable stateful logic into `src/hooks/use-*.ts`.
+
+### Typography & Visual Hierarchy
+- Use a consistent type scale: `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-2xl`, `text-4xl`.
+- Headlines: `leading-tight` or `leading-none`. Body: `leading-relaxed`.
+- Max reading width: `max-w-prose` (45-75 chars per line).
+
+### Micro-Interactions
+- Buttons: `active:scale-[0.98]` for tactile feedback.
+- Cards: `hover:-translate-y-1 hover:shadow-lg transition-all duration-200`.
+- Loading: shimmer skeletons over spinners.
+- Respect `prefers-reduced-motion` for all animations.
+
+---
+
+## Landing Page & CRO Guidelines
+
+When building public-facing pages (home, venue profile, search):
+
+### Above-The-Fold Structure
+1. **H1**: Clear value proposition.
+2. **Subtitle**: Pain-killer benefit.
+3. **Primary CTA**: High-contrast green button (`bg-green-500`).
+4. **Social proof**: Stats, venue count, or testimonial.
+5. **Hero visual**: Contextual image or interactive element.
+
+### Trust & Conversion Elements
+- Logo marquee of partner venues.
+- Metric callouts ("500+ canchas", "10,000 reservas").
+- Clear pricing transparency (show deposit amount upfront).
+- Single-field search for minimum friction.
+
+---
+
+## Error Handling Pattern
+
+```tsx
+// ✅ GOOD: Early returns, proper error boundaries
+export default async function VenuePage({ params }: { params: { id: string } }) {
+  const venue = await getVenue(params.id)
+  if (!venue) notFound()
+
+  return <VenueProfile venue={venue} />
+}
+```
+
+---
+
+## Verification Checklist
+
+Before finishing any task:
+1. ✅ `npm run type-check` — Zero TypeScript errors
+2. ✅ `npm run lint` — Zero lint/a11y errors
+3. ✅ `npm run test` — Tests pass for modified files
+4. ✅ No `'use client'` on components that don't need it
+5. ✅ No raw `<img>`, `<a>`, or hardcoded colors
+6. ✅ All forms validated with Zod schemas

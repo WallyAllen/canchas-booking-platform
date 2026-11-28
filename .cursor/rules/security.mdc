@@ -1,0 +1,295 @@
+---
+description: "OWASP ASVS security rules for API routes, auth, database access, and server-side logic in ReservaYa"
+globs: ["src/app/api/**/*", "src/lib/**/*.ts", "supabase/functions/**/*", "src/app/**/actions.ts", "src/app/**/action.ts"]
+alwaysApply: false
+---
+
+# Security Standards — OWASP ASVS Level 2
+
+You are a security-focused engineer. All code you generate for ReservaYa must follow OWASP Application Security Verification Standard (ASVS) Level 2 and the OWASP API Security Top 10. Security is a hard constraint — never trade security for convenience.
+
+---
+
+## 1. Input Validation (OWASP ASVS V5)
+
+### Validate ALL Inputs at Every Boundary
+- Use **Zod** schemas for runtime validation on every Server Action, API route, and Edge Function.
+- Validate: request bodies, query parameters, path parameters, headers, and cookies.
+- Apply strict types: `z.string().uuid()` for IDs, `z.string().email()` for emails, `z.number().int().positive()` for amounts.
+
+```typescript
+// ✅ GOOD: Strict Zod validation at the boundary
+const CreateBookingInput = z.object({
+  courtId: z.string().uuid(),
+  date: z.string().date(),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+  depositMethod: z.enum(['mercadopago', 'transfer']),
+})
+
+export async function POST(req: Request) {
+  const body = await req.json()
+  const parsed = CreateBookingInput.safeParse(body)
+  if (!parsed.success) {
+    return Response.json({ error: 'Invalid input' }, { status: 400 })
+  }
+  // Use parsed.data (typed and validated)
+}
+```
+
+### Forbidden Functions
+```typescript
+// ❌ NEVER use these:
+eval(userInput)
+new Function(userInput)
+setTimeout(userInput, 0)    // String overload
+setInterval(userInput, 0)   // String overload
+```
+
+---
+
+## 2. SQL Injection Prevention (CWE-89)
+
+### Absolute Rule: No String Concatenation in Queries
+```typescript
+// ❌ CRITICAL VULNERABILITY: String interpolation in SQL
+const { data } = await supabase
+  .rpc('custom_query', { sql: `SELECT * FROM courts WHERE id = '${courtId}'` })
+
+// ❌ CRITICAL: Template literal in raw SQL
+await db.execute(`SELECT * FROM bookings WHERE user_id = '${userId}'`)
+
+// ✅ SAFE: Supabase query builder (parameterized internally)
+const { data } = await supabase
+  .from('bookings')
+  .select('*')
+  .eq('user_id', userId)
+  .eq('court_id', courtId)
+
+// ✅ SAFE: Parameterized query
+await db.execute(
+  'SELECT * FROM bookings WHERE user_id = $1 AND court_id = $2',
+  [userId, courtId]
+)
+```
+
+---
+
+## 3. XSS Prevention (CWE-79)
+
+### Output Encoding Rules
+```tsx
+// ❌ CRITICAL: Raw HTML injection
+<div dangerouslySetInnerHTML={{ __html: userComment }} />
+
+// ✅ SAFE: React auto-escapes JSX expressions
+<p>{userComment}</p>
+
+// ✅ SAFE: If HTML rendering is absolutely required, sanitize first
+import DOMPurify from 'isomorphic-dompurify'
+<div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(venueDescription) }} />
+```
+
+### Additional XSS Guards
+- Never construct URLs from user input without validation: `new URL(input, allowedBase)`.
+- Sanitize all user-generated content before storing AND before rendering.
+- Set `Content-Security-Policy` headers to restrict script sources.
+
+---
+
+## 4. CSRF Protection (CWE-352)
+
+- Next.js Server Actions include built-in CSRF protection (origin checking).
+- For custom API routes, verify `Origin` or `Sec-Fetch-Site` headers.
+- Set `SameSite=Lax` (minimum) on all session/auth cookies.
+- State-changing operations must ONLY use POST/PUT/PATCH/DELETE — never GET.
+
+---
+
+## 5. Authentication & Session Security (OWASP ASVS V2/V3)
+
+### Token & Cookie Rules
+```typescript
+// ✅ Cookie security settings (via Supabase Auth or custom)
+{
+  httpOnly: true,       // Prevents JS access — MANDATORY
+  secure: true,         // HTTPS only — MANDATORY in production
+  sameSite: 'lax',      // CSRF protection — MANDATORY
+  path: '/',
+  maxAge: 60 * 60 * 24 * 7,  // 7 days max
+}
+
+// ❌ NEVER store tokens in localStorage or sessionStorage
+localStorage.setItem('token', jwt)      // XSS = full account takeover
+sessionStorage.setItem('token', jwt)    // Same risk
+```
+
+### JWT Validation
+- Always verify: `iss` (issuer), `aud` (audience), `exp` (expiration).
+- Whitelist allowed algorithms (`RS256`, `EdDSA`). Never allow `alg: "none"`.
+- Use Supabase's built-in JWT validation — don't implement custom JWT parsing.
+
+### OAuth / Social Login
+- Enforce PKCE for all OAuth flows (Supabase Auth handles this).
+- Validate `state` parameter to prevent CSRF on OAuth callbacks.
+
+---
+
+## 6. Authorization & Access Control (BOLA/IDOR Prevention)
+
+### Mandatory Ownership Verification
+```typescript
+// ❌ VULNERABILITY: Direct object reference without ownership check
+const booking = await supabase
+  .from('bookings')
+  .select('*')
+  .eq('id', bookingId)
+  .single()
+
+// ✅ SAFE: Always scope queries to the authenticated user
+const { data: { user } } = await supabase.auth.getUser()
+const booking = await supabase
+  .from('bookings')
+  .select('*')
+  .eq('id', bookingId)
+  .eq('user_id', user.id)    // Ownership verification
+  .single()
+```
+
+### Role-Based Access Control
+- Verify user role on EVERY protected route and Server Action.
+- Never trust client-side role checks alone — always enforce on the server.
+- Dashboard routes: verify `venue_admin` role AND venue ownership.
+- Admin routes: verify `platform_admin` role.
+
+### Mass Assignment Prevention
+```typescript
+// ❌ VULNERABILITY: Passing raw request body to database
+await supabase.from('venues').update(req.body).eq('id', venueId)
+
+// ✅ SAFE: Explicit field whitelisting (DTO pattern)
+const { name, description, phone } = validated.data  // Only allowed fields
+await supabase.from('venues').update({ name, description, phone }).eq('id', venueId)
+```
+
+---
+
+## 7. Secrets Management
+
+### Hard Rules
+- **NEVER hardcode** API keys, database URLs, passwords, or tokens in source code.
+- Access secrets ONLY via `process.env.VARIABLE_NAME` with validation.
+- Use a validated env schema (e.g., `@t3-oss/env-nextjs` or manual Zod validation in `src/lib/env.ts`).
+
+```typescript
+// ✅ GOOD: Validated environment variables
+import { z } from 'zod'
+
+const envSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  MERCADOPAGO_ACCESS_TOKEN: z.string().min(1),
+  RESEND_API_KEY: z.string().startsWith('re_'),
+})
+
+export const env = envSchema.parse(process.env)
+```
+
+### Server-Only Secrets
+- `SUPABASE_SERVICE_ROLE_KEY` — NEVER expose to the client. Only use in Server Actions, API routes, and Edge Functions.
+- `MERCADOPAGO_ACCESS_TOKEN` — Server-side only.
+- Only `NEXT_PUBLIC_*` prefixed variables are safe for the client.
+
+---
+
+## 8. Secure Error Handling
+
+### Production Rules
+```typescript
+// ❌ VULNERABILITY: Leaking internal details
+return Response.json({
+  error: err.message,         // May contain SQL queries, file paths
+  stack: err.stack,           // Full stack trace!
+  query: sqlQuery,            // Database query string!
+}, { status: 500 })
+
+// ✅ SAFE: Generic error with correlation ID
+const requestId = crypto.randomUUID()
+console.error(`[${requestId}]`, err)  // Log full details server-side
+
+return Response.json({
+  error: 'Internal server error',
+  requestId,                  // For support debugging
+}, { status: 500 })
+```
+
+### Log Sanitization
+- Automatically redact sensitive fields in all log output: `password`, `token`, `authorization`, `credit_card`, `cvv`, `secret`.
+- Never log full request bodies that may contain PII.
+
+---
+
+## 9. API Security (OWASP API Security Top 10)
+
+### Rate Limiting
+- Apply rate limiting to all public-facing endpoints, especially:
+  - Login / Auth endpoints (prevent brute force)
+  - Booking creation (prevent slot hoarding)
+  - Search endpoints (prevent scraping)
+- Use token bucket or sliding window algorithms.
+
+### Request Size Limits
+- Enforce maximum request body size (e.g., 1MB for API routes, 5MB for image uploads).
+- Enforce pagination limits: max `limit=100` per query.
+
+### Security Headers
+Enforce in `next.config.ts` or middleware:
+```typescript
+const securityHeaders = [
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-XSS-Protection', value: '0' },  // Modern browsers use CSP instead
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+]
+```
+
+---
+
+## 10. Dependency & Supply Chain Security
+
+- Never delete lockfiles (`package-lock.json`, `pnpm-lock.yaml`).
+- Use exact or caret versions — never `*` or `latest`.
+- Before suggesting a new dependency, verify: npm download count, last update date, maintainer reputation.
+- Prefer well-known, actively maintained packages over obscure alternatives.
+
+---
+
+## 11. Mercado Pago Integration Security
+
+### Webhook Verification
+- Always verify webhook signatures from Mercado Pago before processing payment confirmations.
+- Never trust client-side payment status — always verify server-side via Mercado Pago API.
+
+### Payment Data
+- Never store full credit card numbers.
+- Only store: `mp_payment_id`, `status`, and sanitized transaction metadata.
+- PCI DSS: delegate all card handling to Mercado Pago's SDK/Checkout — never handle raw card data.
+
+---
+
+## Security Review Requirement
+
+When creating or modifying any of these:
+- Authentication/authorization logic
+- Payment processing endpoints
+- Database queries or migrations
+- API routes handling user data
+- File upload handlers
+
+Include a `<!-- SECURITY_REVIEW -->` comment block summarizing:
+1. What sensitive operation is performed
+2. How inputs are validated
+3. How authorization is enforced
+4. What could go wrong (threat model)

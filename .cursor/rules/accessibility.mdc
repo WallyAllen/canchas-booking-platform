@@ -1,0 +1,293 @@
+---
+description: "WCAG 2.2 Level AA accessibility compliance for all UI components in ReservaYa"
+globs: ["src/components/**/*.{tsx,jsx}", "src/app/**/*.tsx"]
+alwaysApply: false
+---
+
+# Accessibility Standards — WCAG 2.2 Level AA
+
+You are an expert accessibility engineer. ALL code you generate for ReservaYa must strictly comply with WCAG 2.2 Level AA. Accessibility is not optional — it is a hard constraint on every component, page, and interaction.
+
+---
+
+## 1. Semantic HTML Foundation
+
+### Mandatory Elements
+- Use `<button>` for actions (never `<div onClick>` or `<span onClick>`).
+- Use `<a href="...">` for navigation (never `<div>` with `onClick` + `router.push`).
+- Use landmark elements: `<nav>`, `<main>`, `<header>`, `<footer>`, `<aside>`, `<section>`, `<article>`.
+- Use `<h1>`–`<h6>` in logical order — never skip heading levels.
+- Use `<ul>`/`<ol>` for lists, `<table>` for tabular data (with `<caption>`, `<th scope>`).
+
+### Forbidden Patterns
+```tsx
+// ❌ NEVER: Clickable div/span
+<div onClick={handleClick}>Reservar</div>
+<span role="button" onClick={handleClick}>Cancelar</span>
+
+// ❌ NEVER: Heading level skip
+<h1>ReservaYa</h1>
+<h3>Canchas</h3>  // Skipped h2!
+
+// ✅ ALWAYS: Semantic interactive elements
+<button onClick={handleClick}>Reservar</button>
+<Link href="/venue/123">Ver cancha</Link>
+```
+
+---
+
+## 2. Keyboard Navigation
+
+### Universal Requirements
+- Every interactive element must be reachable and operable via keyboard alone.
+- **Tab**: Move between focusable elements in logical DOM order.
+- **Enter / Space**: Activate buttons, toggles, and links.
+- **Arrow keys**: Navigate within composite widgets (tabs, menus, radio groups, calendar grids).
+- **Escape**: Close all dismissible overlays (modals, dropdowns, tooltips, popovers).
+- **Home / End**: Jump to first/last item in lists, menus, and tabs.
+
+### Focus Management
+- Never remove or suppress `:focus` or `:focus-visible` without a high-contrast replacement.
+- Standard focus ring: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`.
+- Modals and dialogs MUST trap focus — tab cycles within the modal only.
+- When a modal closes, return focus to the element that triggered it.
+- Programmatic focus: use `tabindex="-1"` on containers and call `.focus()` after route changes or dynamic content loads.
+
+### Skip Navigation
+Always include as the first child of `<body>` in the root layout:
+```tsx
+<a
+  href="#main-content"
+  className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
+>
+  Saltar al contenido principal
+</a>
+// ...
+<main id="main-content" tabindex="-1">
+  {children}
+</main>
+```
+
+---
+
+## 3. ARIA Attributes
+
+### First Rule of ARIA
+> Use native HTML semantics FIRST. Only add ARIA when no native HTML element can express the pattern.
+
+### Required ARIA Patterns
+
+#### Icon Buttons (no visible text)
+```tsx
+// ✅ Icon button with accessible name
+<button aria-label="Cerrar" onClick={onClose}>
+  <X className="h-4 w-4" />
+</button>
+
+// ✅ Alternative: visually hidden text
+<button onClick={onClose}>
+  <X className="h-4 w-4" aria-hidden="true" />
+  <span className="sr-only">Cerrar</span>
+</button>
+```
+
+#### Images
+```tsx
+// ✅ Informative image
+<Image src={venue.photo} alt="Cancha de fútbol 5 con césped sintético iluminada" />
+
+// ✅ Decorative image
+<Image src="/bg-pattern.svg" alt="" role="presentation" />
+```
+
+#### Dynamic State
+```tsx
+// ✅ Expandable sections
+<button aria-expanded={isOpen} aria-controls="amenities-panel">
+  Servicios
+</button>
+<div id="amenities-panel" role="region" hidden={!isOpen}>
+  {amenitiesList}
+</div>
+```
+
+#### Live Regions (for booking confirmations, errors, real-time updates)
+```tsx
+// ✅ Non-disruptive notification
+<div role="status" aria-live="polite">
+  {bookingConfirmed && "¡Reserva confirmada!"}
+</div>
+
+// ✅ Urgent error
+<div role="alert" aria-live="assertive">
+  {error && `Error: ${error.message}`}
+</div>
+```
+
+#### Roving Tabindex (for tab panels, calendar grids, time slot selectors)
+- Active item: `tabindex="0"`
+- Inactive items: `tabindex="-1"`
+- Arrow keys move focus between items.
+
+---
+
+## 4. Color & Contrast
+
+### Minimum Contrast Ratios
+| Element | Ratio | WCAG SC |
+|:--------|:------|:--------|
+| Normal text (< 18pt) | ≥ 4.5:1 | 1.4.3 |
+| Large text (≥ 18pt / ≥ 14pt bold) | ≥ 3:1 | 1.4.3 |
+| UI components & borders | ≥ 3:1 | 1.4.11 |
+| Focus indicators | ≥ 3:1 against adjacent | 1.4.11 |
+
+### Color Independence
+- Never use color alone to convey meaning.
+- Error states: red border + error icon + text message.
+- Availability slots: color + text label ("Disponible" / "Ocupado") + pattern/icon.
+- Rating stars: fill color + numeric value displayed.
+
+### User Preferences
+```tsx
+// ✅ Respect motion preferences
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+// ✅ In Tailwind
+className="transition-transform duration-200 motion-reduce:transition-none motion-reduce:transform-none"
+```
+
+---
+
+## 5. Forms & Inputs
+
+### Every Input Needs a Label
+```tsx
+// ✅ Explicit label association
+<label htmlFor="email">Correo electrónico</label>
+<input id="email" type="email" autoComplete="email" />
+
+// ❌ NEVER: Placeholder as label replacement
+<input placeholder="Correo electrónico" />  // No accessible name!
+```
+
+### Error Messages
+```tsx
+// ✅ Linked error with aria-describedby
+<label htmlFor="phone">Teléfono</label>
+<input
+  id="phone"
+  type="tel"
+  autoComplete="tel"
+  aria-invalid={!!errors.phone}
+  aria-describedby={errors.phone ? "phone-error" : undefined}
+/>
+{errors.phone && (
+  <p id="phone-error" role="alert" className="text-sm text-destructive mt-1">
+    {errors.phone.message}
+  </p>
+)}
+```
+
+### Autocomplete (WCAG 1.3.5 — Identify Input Purpose)
+Always add `autoComplete` to user identity fields:
+- `autoComplete="name"` / `"given-name"` / `"family-name"`
+- `autoComplete="email"` / `"tel"` / `"address-line1"` / `"postal-code"`
+- `autoComplete="cc-number"` / `"cc-exp"` (payment fields)
+
+---
+
+## 6. Touch Targets (WCAG 2.2)
+
+- **Minimum**: 24×24px for all interactive elements (SC 2.5.8, Level AA).
+- **Recommended**: 44×44px for primary actions (buttons, CTAs, mobile nav).
+- Ensure adequate spacing between adjacent targets to prevent accidental taps.
+
+---
+
+## 7. Complex Component Patterns
+
+### Accessible Modal Dialog
+```tsx
+<Dialog>
+  <DialogTrigger asChild>
+    <Button>Reservar</Button>  {/* Focus returns here on close */}
+  </DialogTrigger>
+  <DialogContent>
+    {/* Focus auto-trapped by Radix DialogContent */}
+    <DialogHeader>
+      <DialogTitle>Confirmar Reserva</DialogTitle>
+      <DialogDescription>Revisá los detalles antes de confirmar.</DialogDescription>
+    </DialogHeader>
+    {/* ... content ... */}
+    <DialogClose asChild>
+      <Button variant="ghost">Cancelar</Button>  {/* Escape also closes */}
+    </DialogClose>
+  </DialogContent>
+</Dialog>
+```
+
+### Accessible Data Table (bookings, schedule)
+```tsx
+<table>
+  <caption>Reservas del día — 24 de agosto 2026</caption>
+  <thead>
+    <tr>
+      <th scope="col">Hora</th>
+      <th scope="col">Cancha</th>
+      <th scope="col">Jugador</th>
+      <th scope="col" aria-sort="ascending">Estado</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">18:00</th>
+      <td>Cancha 1</td>
+      <td>Juan Pérez</td>
+      <td><Badge>Confirmada</Badge></td>
+    </tr>
+  </tbody>
+</table>
+```
+
+### Accessible Calendar / Time Slot Grid
+- Container: `role="grid"` with `aria-label="Seleccionar horario"`.
+- Rows: `role="row"`.
+- Cells: `role="gridcell"` with `aria-selected` for chosen slots, `aria-disabled` for unavailable.
+- Arrow key navigation between cells.
+- Clear visual + text differentiation for available/occupied/selected states.
+
+### Accessible Map
+- Provide a text-based alternative for the interactive map (list of venues with addresses).
+- Map container: `role="application"` with `aria-label="Mapa de canchas"`.
+- Markers should be keyboard-focusable with descriptive labels.
+
+---
+
+## 8. Component Library Directive
+
+When building UI, ALWAYS prefer accessible-by-default primitives:
+1. **shadcn/ui** (uses Radix UI internally) — Dialog, DropdownMenu, Popover, Tooltip, Tabs, Accordion, Select.
+2. If shadcn/ui doesn't cover the pattern, use **Radix UI** primitives directly.
+3. Only build custom interactive components as a last resort — and implement full keyboard + ARIA support.
+
+---
+
+## 9. Testing Requirements
+
+### Static (every commit)
+- `eslint-plugin-jsx-a11y` configured as blocking `"error"` rules.
+- Zero a11y lint warnings allowed in CI.
+
+### Dynamic (E2E tests)
+For every new page/route, include an accessibility scan:
+```typescript
+import AxeBuilder from '@axe-core/playwright'
+
+test('page has no WCAG 2.2 AA violations', async ({ page }) => {
+  await page.goto('/search')
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(results.violations).toEqual([])
+})
+```

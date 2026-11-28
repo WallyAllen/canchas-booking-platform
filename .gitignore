@@ -35,13 +35,13 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# AI Tools
-.cursor/
+# AI Tools (las reglas de .cursor/rules/ sí se versionan: contexto para la IA)
+.cursor/*
+!.cursor/rules/
 .aider/
 .cline/
 
-# AI and Project Planning Files
-AGENTS.md
+# AI and Project Planning Files (AGENTS.md sí se versiona: contexto para la IA)
 analisis_ideas_futuras.md
 goals.md
 implementation_plan.md

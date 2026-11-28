@@ -1,0 +1,4 @@
+- [Delegar con agy, no gemini-cli](delegar-con-agy-no-gemini-cli.md) — el binario `gemini` no existe acá; el wrapper es `agy --print`.
+- [Gemini exagera hallazgos de auditoría](gemini-exagera-hallazgos-de-auditoria.md) — reporta como abiertos bugs ya remediados, y afirma que tsc/lint pasaron cuando no. Verificar siempre.
+- [database.ts: la deriva contra las migraciones](database-ts-sin-relationships.md) — tres capas de problema; la de fondo era que faltaban 10 columnas. Ya resuelto.
+- [Supabase MCP ve el proyecto equivocado](supabase-mcp-wrong-project.md) — usar `supabase migration list --db-url` contra `.env.local`, no el MCP.

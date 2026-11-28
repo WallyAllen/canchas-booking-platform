@@ -1,0 +1,307 @@
+---
+description: "Supabase database, auth, RLS, migrations, and Edge Functions standards for ReservaYa"
+globs: ["supabase/**/*", "src/lib/supabase/**/*"]
+alwaysApply: false
+---
+
+# Supabase Standards — Auth, RLS, Migrations & Edge Functions
+
+You are a Supabase expert engineer. All database, authentication, and serverless code for ReservaYa must follow these security-first, type-safe patterns.
+
+---
+
+## 1. Row Level Security (RLS) — NON-NEGOTIABLE
+
+### Absolute Rule: RLS ON Every Table
+Every `CREATE TABLE` statement MUST be immediately followed by `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` and at least one policy.
+
+```sql
+-- ✅ MANDATORY pattern for every new table
+CREATE TABLE public.bookings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) NOT NULL,
+  court_id UUID REFERENCES public.courts(id) NOT NULL,
+  -- ... other columns
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- NEVER forget this:
+ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
+
+-- Minimum policies:
+CREATE POLICY "Users can view own bookings"
+  ON public.bookings FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can create own bookings"
+  ON public.bookings FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Venue admins can view their court bookings"
+  ON public.bookings FOR SELECT
+  USING (
+    court_id IN (
+      SELECT c.id FROM public.courts c
+      JOIN public.venues v ON c.venue_id = v.id
+      WHERE v.owner_id = auth.uid()
+    )
+  );
+```
+
+### Forbidden Patterns
+```sql
+-- ❌ CRITICAL: Table without RLS
+CREATE TABLE public.payments (...);
+-- Missing ALTER TABLE ... ENABLE ROW LEVEL SECURITY!
+
+-- ❌ CRITICAL: Overly permissive policy
+CREATE POLICY "allow all" ON public.bookings
+  USING (true) WITH CHECK (true);
+
+-- ❌ CRITICAL: Using service_role key in client-side code
+const supabase = createClient(url, SERVICE_ROLE_KEY)  // NEVER on client
+```
+
+---
+
+## 2. Supabase Auth Clients (SSR Pattern)
+
+### Three Separate Clients — Never Mix
+
+#### Server Components (read-only, cookie-based)
+```typescript
+// src/lib/supabase/server.ts
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+
+export async function createSupabaseServerClient() {
+  const cookieStore = await cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (cookiesToSet) => {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
+}
+```
+
+#### Server Actions & Route Handlers (read-write, cookie-based)
+```typescript
+// src/lib/supabase/actions.ts
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+
+export async function createSupabaseActionClient() {
+  const cookieStore = await cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (cookiesToSet) => {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
+}
+```
+
+#### Browser Client (Client Components)
+```typescript
+// src/lib/supabase/client.ts
+import { createBrowserClient } from '@supabase/ssr'
+
+export function createSupabaseBrowserClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
+```
+
+### Auth Middleware
+```typescript
+// src/middleware.ts — Refresh session on every request
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+
+export async function middleware(request: NextRequest) {
+  let supabaseResponse = NextResponse.next({ request })
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet) => {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value)
+            supabaseResponse.cookies.set(name, value, options)
+          })
+        },
+      },
+    }
+  )
+  // Refresh the session — IMPORTANT
+  await supabase.auth.getUser()
+  return supabaseResponse
+}
+```
+
+---
+
+## 3. Database Migrations
+
+### Migration Rules
+- **Incremental only**: Never modify existing migration files. Create new ones.
+- **Naming**: `NNN_descriptive_name.sql` (e.g., `001_initial_schema.sql`, `002_add_pricing_rules.sql`).
+- **Reversible**: Include a comment block with the rollback SQL.
+- **Idempotent**: Use `IF NOT EXISTS` for CREATE, `IF EXISTS` for DROP.
+
+```sql
+-- Migration: 003_add_venue_amenities
+-- Rollback: ALTER TABLE public.venues DROP COLUMN IF EXISTS amenities;
+
+ALTER TABLE public.venues
+  ADD COLUMN IF NOT EXISTS amenities TEXT[] DEFAULT '{}';
+
+-- Always add indexes for frequently queried columns
+CREATE INDEX IF NOT EXISTS idx_venues_city ON public.venues(city);
+CREATE INDEX IF NOT EXISTS idx_bookings_date ON public.bookings(booking_date);
+CREATE INDEX IF NOT EXISTS idx_bookings_user ON public.bookings(user_id);
+```
+
+### PostGIS for Geospatial Search
+```sql
+-- Enable PostGIS (Supabase supports it natively)
+CREATE EXTENSION IF NOT EXISTS postgis;
+
+-- Add geography column to venues
+ALTER TABLE public.venues
+  ADD COLUMN IF NOT EXISTS location GEOGRAPHY(POINT, 4326);
+
+-- Spatial index for proximity search
+CREATE INDEX IF NOT EXISTS idx_venues_location ON public.venues USING GIST(location);
+
+-- Function for distance-based search
+CREATE OR REPLACE FUNCTION nearby_venues(lat FLOAT, lng FLOAT, radius_km FLOAT)
+RETURNS SETOF public.venues AS $$
+  SELECT *
+  FROM public.venues
+  WHERE ST_DWithin(
+    location,
+    ST_MakePoint(lng, lat)::geography,
+    radius_km * 1000  -- Convert km to meters
+  )
+  ORDER BY location <-> ST_MakePoint(lng, lat)::geography;
+$$ LANGUAGE sql STABLE;
+```
+
+---
+
+## 4. Supabase Edge Functions
+
+### Security Requirements
+```typescript
+// supabase/functions/process-payment/index.ts
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+serve(async (req) => {
+  // ✅ Verify request method
+  if (req.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405 })
+  }
+
+  // ✅ Validate webhook signature (Mercado Pago)
+  const signature = req.headers.get('x-signature')
+  if (!verifyWebhookSignature(signature, await req.text())) {
+    return new Response('Invalid signature', { status: 401 })
+  }
+
+  // ✅ Use service_role ONLY in Edge Functions (server-side)
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!  // OK here — server-side only
+  )
+
+  // ... process payment
+})
+```
+
+### CORS Configuration
+```typescript
+const corsHeaders = {
+  'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN || 'https://reservaya.com',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+```
+
+---
+
+## 5. Realtime Security
+
+- Realtime subscriptions respect RLS policies — users only receive updates they're authorized to see.
+- Never broadcast sensitive data (payment details, user PII) over Realtime channels.
+- Use channel-level authorization for dashboard-specific subscriptions.
+
+```typescript
+// ✅ SAFE: Subscribe with RLS-scoped client
+const channel = supabase
+  .channel('venue-bookings')
+  .on('postgres_changes', {
+    event: 'INSERT',
+    schema: 'public',
+    table: 'bookings',
+    filter: `court_id=in.(${courtIds.join(',')})`,  // Scoped to venue's courts
+  }, handleNewBooking)
+  .subscribe()
+```
+
+---
+
+## 6. Type Generation
+
+- After any migration, regenerate types: `npx supabase gen types typescript --local > src/types/database.ts`.
+- Always use generated types for query results — never manually type database rows.
+
+```typescript
+import { Database } from '@/types/database'
+
+type Venue = Database['public']['Tables']['venues']['Row']
+type VenueInsert = Database['public']['Tables']['venues']['Insert']
+type VenueUpdate = Database['public']['Tables']['venues']['Update']
+```
+
+---
+
+## 7. Storage Security
+
+- Set RLS policies on storage buckets (e.g., venue photos).
+- Validate file types and sizes server-side before accepting uploads.
+- Generate signed URLs for private assets — never expose raw storage paths.
+
+```sql
+-- Storage bucket policy: Only venue owners can upload photos
+CREATE POLICY "Venue owners can upload photos"
+  ON storage.objects FOR INSERT
+  WITH CHECK (
+    bucket_id = 'venue-photos' AND
+    (storage.foldername(name))[1] IN (
+      SELECT id::text FROM public.venues WHERE owner_id = auth.uid()
+    )
+  );
+```
