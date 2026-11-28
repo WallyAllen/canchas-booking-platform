@@ -1,6 +1,7 @@
 
 "use client"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
+import { addDays, todayArgentina } from "@/lib/utils/dates"
 import { Button } from "@/components/ui/button"
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react"
 
@@ -9,22 +10,16 @@ export function ScheduleNavigation({ currentDate }: { currentDate: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const navigateDays = (days: number) => {
-    const date = new Date(currentDate + "T12:00:00")
-    date.setDate(date.getDate() + days)
-    const newDateStr = date.toISOString().split('T')[0]
-
+  const goTo = (date: string) => {
     const params = new URLSearchParams(searchParams.toString())
-    params.set('date', newDateStr)
+    params.set('date', date)
     router.push(`${pathname}?${params.toString()}`)
   }
 
-  const goToday = () => {
-    const today = new Date().toISOString().split('T')[0]
-    const params = new URLSearchParams(searchParams.toString())
-    params.set('date', today)
-    router.push(`${pathname}?${params.toString()}`)
-  }
+  // B5: las fechas se calculan sobre la cadena aaaa-mm-dd y "hoy" en hora
+  // argentina. Antes "Hoy" usaba toISOString() y desde las 21 h iba a mañana.
+  const navigateDays = (days: number) => goTo(addDays(currentDate, days))
+  const goToday = () => goTo(todayArgentina())
 
   return (
     <div className="flex items-center gap-2">

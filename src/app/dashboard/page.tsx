@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { todayArgentina } from "@/lib/utils/dates"
 import { MetricCard } from "@/components/dashboard/metric-card"
 import { Calendar as CalendarIcon, CheckCircle, Clock, TrendingUp, AlertCircle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -48,7 +49,8 @@ export default async function DashboardOverview() {
   const bookings = bookingsData || []
 
   // Calcular métricas MVP (mockeadas con los datos)
-  const today = new Date().toISOString().split('T')[0]
+  // B5: "hoy" en hora argentina; toISOString() daba el día siguiente desde las 21 h.
+  const today = todayArgentina()
   const todayBookings = bookings.filter((b: import("@/types/domain").Booking) => b.booking_date === today && b.status !== 'cancelled')
 
   const revenue = bookings

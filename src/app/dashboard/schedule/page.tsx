@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import Link from "next/link"
+import { isIsoDate, todayArgentina } from "@/lib/utils/dates"
 import { calendarHours } from "@/lib/utils/scheduleHours"
 import { Card,} from "@/components/ui/card"
 
@@ -26,8 +27,8 @@ export default async function SchedulePage({
   const venue = venues?.[0]
   if (!venue) redirect("/dashboard")
 
-  const todayStr = new Date().toISOString().split('T')[0]
-  const currentDate = searchParams.date || todayStr
+  // B5: "hoy" en hora argentina; toISOString() daba el día siguiente desde las 21 h.
+  const currentDate = isIsoDate(searchParams.date) ? searchParams.date : todayArgentina()
 
   const courtIds = venue.courts.map((c) => c.id)
 
