@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, AlertCircle } from "lucide-react"
 import { CONSENT_CHECKBOX_TEXT } from "@/lib/legal/documents"
+import { AAIP_RES_14_2018_LEGEND, ART_6_LEY_25326_NOTICE } from "@/lib/legal/identity"
 import { PENDING_CONSENT_COOKIE, serializePendingConsent } from "@/lib/legal/pending-consent"
 
 // Se escribe justo antes de disparar el OAuth: el proveedor externo redirige
@@ -112,7 +113,7 @@ function LoginForm() {
             <span className="text-4xl">⚽</span>
           </div>
           <div>
-            <CardTitle className="text-3xl font-bold tracking-tight">ReservaYa</CardTitle>
+            <CardTitle className="text-3xl font-bold tracking-tight">El Potrero</CardTitle>
             <CardDescription className="mt-2 text-base">
               Iniciá sesión para reservar tu cancha
             </CardDescription>
@@ -162,6 +163,10 @@ function LoginForm() {
               />
               <span>{CONSENT_CHECKBOX_TEXT.mayoriaDeEdad}</span>
             </label>
+            <div className="border-t border-border/40 pt-2.5 space-y-1.5 text-[11px] leading-snug text-muted-foreground/80">
+              <p>{ART_6_LEY_25326_NOTICE}</p>
+              <p>{AAIP_RES_14_2018_LEGEND}</p>
+            </div>
           </div>
 
           <Button

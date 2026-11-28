@@ -76,16 +76,16 @@ export async function getConversationMessages(supabase: SupabaseClient<Database>
   return data as MessageWithSender[]
 }
 
-// Reviews
+// Reviews (vía public_venue_reviews, migración 046 — sin user_id expuesto)
 export async function getVenueReviews(supabase: SupabaseClient<Database>, venueId: string) {
   const { data, error } = await supabase
-    .from('reviews')
-    .select('*, profiles(id, full_name, avatar_url)')
+    .from('public_venue_reviews')
+    .select('*')
     .eq('venue_id', venueId)
     .order('created_at', { ascending: false })
 
   if (error) throw error
-  return data as ReviewWithDetails[]
+  return data
 }
 
 export async function getUserReviews(supabase: SupabaseClient<Database>, userId: string) {

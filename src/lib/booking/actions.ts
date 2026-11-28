@@ -1,5 +1,7 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { calculateCancellationPolicy, canReschedule } from "@/lib/booking/policy"
+import { getVenueMpAccessToken } from "@/lib/mercadopago/oauth"
+import { refundMercadoPagoPayment } from "@/lib/mercadopago/client"
 
 export async function cancelBooking(bookingId: string, reason?: string) {
   const supabase = await createClient()
@@ -53,6 +55,23 @@ export async function cancelBooking(bookingId: string, reason?: string) {
         .eq("id", bookingId)
 
   if (updateError) throw new Error("Error al cancelar la reserva")
+
+  // 3b. Si corresponde devolución y el pago se procesó por Mercado Pago OAuth
+  // del complejo, disparamos el reembolso automático en su cuenta de MP.
+  // Si el complejo no tiene saldo disponible en ese instante, no bloqueamos la
+  // cancelación: queda registrada como 'refunded' para que el complejo complete
+  // el reintegro según el Acuerdo de Adhesión B2B.
+  const venueId = booking.courts?.venues?.id ?? booking.courts?.venue_id
+  if (debeDevolver && booking.mp_payment_id && venueId) {
+    const venueAccessToken = await getVenueMpAccessToken(venueId)
+    if (venueAccessToken) {
+      await refundMercadoPagoPayment({
+        bookingId,
+        mpPaymentId: booking.mp_payment_id,
+        accessToken: venueAccessToken,
+      })
+    }
+  }
 
   // 4. Notificar
   //

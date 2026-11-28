@@ -4,10 +4,15 @@ import { redirect } from "next/navigation"
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { VenuePhotosForm } from "@/components/dashboard/venue/venue-photos-form"
 import { VenueProfileForm, VenueLocationForm, VenuePaymentSettingsForm, VenueTransferDetailsForm } from "@/components/dashboard/venue/venue-forms"
+import { VenueMpConnectCard } from "@/components/dashboard/venue/venue-mp-connect-card"
 
 export const dynamic = 'force-dynamic'
 
-export default async function VenueProfilePage() {
+export default async function VenueProfilePage({
+  searchParams,
+}: {
+  searchParams?: { mp?: string; mp_error?: string }
+}) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/login")
@@ -59,9 +64,24 @@ export default async function VenueProfilePage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Mercado Pago y QR Dinámico</CardTitle>
+          <CardDescription>
+            Vinculá tu cuenta de Mercado Pago para cobrar señas con QR automático y acreditación directa en tu cuenta.
+          </CardDescription>
+        </CardHeader>
+        <VenueMpConnectCard
+          venueId={venue.id}
+          mpEnabled={Boolean(venue.mp_enabled)}
+          mpStatus={searchParams?.mp ?? null}
+          mpError={searchParams?.mp_error ?? null}
+        />
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Datos para Transferencia</CardTitle>
           <CardDescription>
-            Dónde recibís la seña. Mercado Pago estará disponible próximamente.
+            Alias o CBU para jugadores que prefieran transferir manualmente y enviar el comprobante.
           </CardDescription>
         </CardHeader>
         <VenueTransferDetailsForm venueId={venue.id} details={transferDetails ?? null} />

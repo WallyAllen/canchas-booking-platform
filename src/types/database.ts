@@ -86,6 +86,9 @@ export interface Database {
           is_active: boolean
           require_deposit: boolean
           deposit_percentage: number
+          mp_enabled: boolean
+          b2b_agreement_accepted_at: string | null
+          b2b_agreement_version: string | null
           avg_rating: number
           review_count: number
           created_at: string
@@ -107,6 +110,9 @@ export interface Database {
           is_active?: boolean
           require_deposit?: boolean
           deposit_percentage?: number
+          mp_enabled?: boolean
+          b2b_agreement_accepted_at?: string | null
+          b2b_agreement_version?: string | null
           avg_rating?: number
           review_count?: number
           created_at?: string
@@ -128,6 +134,9 @@ export interface Database {
           is_active?: boolean
           require_deposit?: boolean
           deposit_percentage?: number
+          mp_enabled?: boolean
+          b2b_agreement_accepted_at?: string | null
+          b2b_agreement_version?: string | null
           avg_rating?: number
           review_count?: number
           created_at?: string
@@ -262,6 +271,47 @@ export interface Database {
         Relationships: [
           {
             foreignKeyName: "venue_payment_details_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: true
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      venue_mp_credentials: {
+        Row: {
+          venue_id: string
+          mp_user_id: string
+          access_token_encrypted: string
+          refresh_token_encrypted: string
+          public_key: string | null
+          expires_at: string
+          connected_at: string
+          updated_at: string
+        }
+        Insert: {
+          venue_id: string
+          mp_user_id: string
+          access_token_encrypted: string
+          refresh_token_encrypted: string
+          public_key?: string | null
+          expires_at: string
+          connected_at?: string
+          updated_at?: string
+        }
+        Update: {
+          venue_id?: string
+          mp_user_id?: string
+          access_token_encrypted?: string
+          refresh_token_encrypted?: string
+          public_key?: string | null
+          expires_at?: string
+          connected_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_mp_credentials_venue_id_fkey"
             columns: ["venue_id"]
             isOneToOne: true
             referencedRelation: "venues"
@@ -665,7 +715,7 @@ export interface Database {
         Row: {
           id: string
           user_id: string
-          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad' | 'acuerdo_complejo'
           granted: boolean
           document_version: string
           document_sha256: string
@@ -677,7 +727,7 @@ export interface Database {
         Insert: {
           id?: string
           user_id: string
-          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          kind: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad' | 'acuerdo_complejo'
           granted: boolean
           document_version: string
           document_sha256: string
@@ -689,7 +739,7 @@ export interface Database {
         Update: {
           id?: string
           user_id?: string
-          kind?: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad'
+          kind?: 'terminos' | 'privacidad' | 'transferencia_internacional' | 'mayoria_de_edad' | 'acuerdo_complejo'
           granted?: boolean
           document_version?: string
           document_sha256?: string
@@ -790,8 +840,36 @@ export interface Database {
           }
         ]
       }
+      /** Migración 046: reseñas públicas sin user_id ni booking_id (Cláusula 4.1 Privacidad). */
+      public_venue_reviews: {
+        Row: {
+          id: string
+          venue_id: string
+          rating: number
+          comment: string | null
+          venue_response: string | null
+          created_at: string
+          author_name: string | null
+          author_avatar_url: string | null
+          is_mine: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "public_venue_reviews_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Functions: {
+      /** Migración 046: permite al dueño del complejo responder una reseña sin ver user_id. */
+      reply_to_venue_review: {
+        Args: { p_review_id: string; p_response: string }
+        Returns: undefined
+      }
       /** Migración 020: turnos ya ocupados de un complejo en una fecha. */
       get_venue_availability: {
         Args: { p_venue_id: string; p_date: string }

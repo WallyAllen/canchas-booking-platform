@@ -156,7 +156,8 @@ export default async function BookingPage({
     price,
     isPromo,
     requireDeposit,
-    depositAmount
+    depositAmount,
+    mpEnabled: Boolean(court.venues?.mp_enabled),
   }
 
   return (

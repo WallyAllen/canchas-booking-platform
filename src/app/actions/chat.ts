@@ -73,13 +73,13 @@ export async function sendMessage(conversationId: string, content: string, image
       const { waitUntil } = await import('@vercel/functions')
       waitUntil(
         resend!.emails.send({
-          from: 'ReservaYa <mensajes@reservaya.com>',
+          from: process.env.RESEND_FROM_EMAIL || 'El Potrero <noreply@elpotrero.ar>',
           to: owner.email,
           subject: `¡Nueva consulta en ${venueName}!`,
           html: `<p>Tienes un nuevo mensaje de un jugador.</p>
                  <p><strong>Mensaje:</strong> "${content}"</p>
                  <br/>
-                 <p>Responde rápido para asegurar tu reserva desde el panel de ReservaYa.</p>`
+                 <p>Responde rápido para asegurar tu reserva desde el panel de El Potrero.</p>`
         }).catch(e => console.error("Error sending email", e))
       )
     }

@@ -35,7 +35,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({
     from: () => ({
       insert: () => chain(state.insertResult),
-      select: () => chain({ data: state.existing, error: null })
+      select: () => chain({ data: state.existing, error: null }),
+      update: () => chain({ data: null, error: null })
     })
   })
 }))

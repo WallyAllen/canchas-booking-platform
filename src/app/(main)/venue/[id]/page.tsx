@@ -68,51 +68,25 @@ const getVenueData = unstable_cache(
       })
     }
 
-    // 4. Fetch Reviews
-    const { data: reviewsDataRaw } = await supabase
-      .from("reviews")
-      .select(`
-        id, user_id, rating, comment, venue_response, created_at,
-        public_user_profiles (full_name, avatar_url)
-      `)
+    // 4. Fetch Reviews desde `public_venue_reviews` (migración 046: sin user_id)
+    const { data: reviewsData } = await supabase
+      .from("public_venue_reviews")
+      .select("id, rating, comment, venue_response, created_at, author_name, author_avatar_url, is_mine")
       .eq("venue_id", venue.id)
       .order("created_at", { ascending: false })
 
-    const reviewsData = reviewsDataRaw as unknown as {
-      id: string
-      user_id: string
-      rating: number
-      comment: string | null
-      venue_response: string | null
-      created_at: string
-      public_user_profiles: { full_name: string | null, avatar_url: string | null } | { full_name: string | null, avatar_url: string | null }[] | null
-    }[] | null
-
-    const reviews: ReviewItem[] = (reviewsData || []).map((review) => {
-      let full_name = ""
-      let avatar_url = ""
-      if (review.public_user_profiles) {
-        if (Array.isArray(review.public_user_profiles)) {
-          full_name = review.public_user_profiles[0]?.full_name || ""
-          avatar_url = review.public_user_profiles[0]?.avatar_url || ""
-        } else {
-          full_name = review.public_user_profiles.full_name || ""
-          avatar_url = review.public_user_profiles.avatar_url || ""
-        }
-      }
-      return {
-        id: review.id,
-        user_id: review.user_id,
-        rating: review.rating,
-        comment: review.comment,
-        reply: review.venue_response,
-        created_at: review.created_at,
-        public_user_profiles: {
-          full_name,
-          avatar_url: avatar_url || null
-        }
-      }
-    })
+    const reviews: ReviewItem[] = (reviewsData || []).map((review) => ({
+      id: review.id,
+      is_mine: review.is_mine,
+      rating: review.rating,
+      comment: review.comment,
+      reply: review.venue_response,
+      created_at: review.created_at,
+      public_user_profiles: {
+        full_name: review.author_name || "",
+        avatar_url: review.author_avatar_url || null,
+      },
+    }))
 
     return { venue, courts, pricingRules, reviews }
   },
@@ -125,12 +99,12 @@ export async function generateMetadata(
 ): Promise<Metadata> {
   const data = await getVenueData(params.id)
   
-  if (!data?.venue) return { title: "Cancha no encontrada | ReservaYa" }
+  if (!data?.venue) return { title: "Cancha no encontrada | El Potrero" }
   
   const venue = data.venue
-  const title = `${venue.name} | ReservaYa`
+  const title = `${venue.name} | El Potrero`
   const description = venue.description || `Reservá tu cancha en ${venue.name} de forma fácil y rápida.`
-  const ogImage = venue.photos?.[0] || 'https://reservaya.com/default-og.png'
+  const ogImage = venue.photos?.[0] || 'https://elpotrero.ar/default-og.png'
 
   return {
     title,

@@ -53,7 +53,9 @@ export default async function HomePage() {
 
   // Mismo criterio que usa /api/booking/create-preference para decidir si acepta
   // pagos: sin token, Mercado Pago no está disponible y no hay que anunciarlo.
-  const mercadoPagoHabilitado = Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN)
+  const mercadoPagoHabilitado = Boolean(
+    process.env.MP_CLIENT_ID || process.env.MERCADOPAGO_ACCESS_TOKEN
+  )
 
   // 1. Fetch Promos
   // Note: we fetch today's day of week or just active promos. For simplicity, we just fetch active promos.
@@ -184,20 +186,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* f) Stats (Hardcoded para diseño) */}
+      {/* f) Pilares de servicio (veraces para lanzamiento comercial) */}
       <section className="border-t border-border/50 bg-card py-12">
         <div className="container px-4 flex flex-wrap justify-center md:justify-around gap-8 text-center">
           <div className="space-y-2">
-            <p className="text-4xl font-black text-primary">+50</p>
-            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Canchas</p>
+            <p className="text-4xl font-black text-primary">30%</p>
+            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Seña Confirmatoria</p>
           </div>
           <div className="space-y-2">
-            <p className="text-4xl font-black text-primary">+10k</p>
-            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Reservas</p>
+            <p className="text-4xl font-black text-primary">Directo</p>
+            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">QR o Transferencia al Complejo</p>
           </div>
           <div className="space-y-2">
             <p className="text-4xl font-black text-primary">24/7</p>
-            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Disponibilidad</p>
+            <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Reserva Online sin Llamados</p>
           </div>
         </div>
       </section>

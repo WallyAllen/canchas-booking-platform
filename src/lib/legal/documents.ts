@@ -15,13 +15,18 @@
 export const LEGAL_DOCUMENTS = {
   terminos: {
     version: 'v1',
-    sha256: '24ad8b71381f2c704ea0b21efb0513a0e1d2e025f26022cb53f1f6e0d1768519',
+    sha256: '4edfcc45416325d64d37d29b6cef293608d942658219fb8b68af625985af317b',
     sourcePath: 'legal/tyc-el-potrero-jugadores-v1.md',
   },
   privacidad: {
     version: 'v1',
-    sha256: 'adc44d9cccfd56c2a99e4191889d96fac6bc4a67a894142b9b3fc5212f61ccb8',
+    sha256: '8d351b1003748726c3846ff9e584b51541a57fac61e4cfb924d846b60ffa163c',
     sourcePath: 'legal/privacidad-el-potrero-v1.md',
+  },
+  acuerdoComplejo: {
+    version: 'v1',
+    sha256: '088ff18995fa9e3353b9fdf35cce1064f9a484b415139bb62ab231b41e9dfb70',
+    sourcePath: 'legal/acuerdo-complejos-v1.md',
   },
 } as const
 

@@ -14,7 +14,7 @@ import { deleteReview } from "@/app/actions/reviews"
 
 export interface ReviewItem {
   id: string
-  user_id: string
+  is_mine?: boolean
   rating: number
   comment: string | null
   created_at: string
@@ -41,6 +41,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
   const [eligibleBookingId, setEligibleBookingId] = useState<string | null>(null)
   const [checkingEligibility, setCheckingEligibility] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [myReviewIds, setMyReviewIds] = useState<Set<string>>(new Set())
   const [items, setItems] = useState(reviews)
 
   useEffect(() => { setItems(reviews) }, [reviews])
@@ -50,6 +51,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
   // policy de INSERT exige status = 'completed').
   useEffect(() => {
     if (!user) {
+      setMyReviewIds(new Set())
       setCheckingEligibility(false)
       return
     }
@@ -59,15 +61,24 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
 
     async function findEligibleBooking() {
       const supabase = createClient()
-      const { data: bookings } = await supabase
-        .from('bookings')
-        .select<'id, courts!inner(venue_id)', { id: string; courts: { venue_id: string } }>('id, courts!inner(venue_id)')
-        .eq('user_id', user!.id)
-        .eq('status', 'completed')
-        .eq('courts.venue_id', venueId)
-        .order('booking_date', { ascending: false })
+      const [{ data: bookings }, { data: ownVenueReviews }] = await Promise.all([
+        supabase
+          .from('bookings')
+          .select<'id, courts!inner(venue_id)', { id: string; courts: { venue_id: string } }>('id, courts!inner(venue_id)')
+          .eq('user_id', user!.id)
+          .eq('status', 'completed')
+          .eq('courts.venue_id', venueId)
+          .order('booking_date', { ascending: false }),
+        supabase
+          .from('reviews')
+          .select<'id, booking_id', { id: string; booking_id: string }>('id, booking_id')
+          .eq('venue_id', venueId)
+          .eq('user_id', user!.id),
+      ])
 
       if (cancelled) return
+
+      setMyReviewIds(new Set((ownVenueReviews || []).map((r) => r.id)))
 
       const candidateIds = (bookings || []).map((b) => b.id)
       if (candidateIds.length === 0) {
@@ -76,14 +87,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
         return
       }
 
-      const { data: existingReviews } = await supabase
-        .from('reviews')
-        .select<'booking_id', { booking_id: string }>('booking_id')
-        .in('booking_id', candidateIds)
-
-      if (cancelled) return
-
-      const reviewed = new Set((existingReviews || []).map((r) => r.booking_id))
+      const reviewed = new Set((ownVenueReviews || []).map((r) => r.booking_id))
       const nextEligible = candidateIds.find((id) => !reviewed.has(id)) || null
       setEligibleBookingId(nextEligible)
       setCheckingEligibility(false)
@@ -280,7 +284,7 @@ export function ReviewSection({ venueId, avgRating, reviewCount, reviews }: Revi
                     />
                   ))}
                 </div>
-                {user?.id === review.user_id && (
+                {(review.is_mine || myReviewIds.has(review.id)) && (
                   <button
                     onClick={() => handleDelete(review.id)}
                     disabled={deletingId === review.id}

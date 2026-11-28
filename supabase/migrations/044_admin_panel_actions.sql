@@ -13,11 +13,11 @@
 -- ---------------------------------------------------------------------------
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_banned BOOLEAN NOT NULL DEFAULT false;
 
--- protect_profile_fields() (013 → 036) ya protege `role` contra que el propio
--- usuario se lo cambie desde el navegador. `is_banned` necesita la misma
--- protección por la misma razón: si no, un usuario baneado se desbanea con un
--- UPDATE directo a su fila (la policy de UPDATE de 002 es `auth.uid() = id`,
--- sin restricción de columnas).
+-- protect_profile_fields() (013 → 036 → 037) ya protege `role` y las columnas
+-- de consentimiento contra que el propio usuario se las cambie desde el
+-- navegador. `is_banned` necesita la misma protección por la misma razón: si
+-- no, un usuario baneado se desbanea con un UPDATE directo a su fila (la
+-- policy de UPDATE de 002 es `auth.uid() = id`, sin restricción de columnas).
 CREATE OR REPLACE FUNCTION public.protect_profile_fields()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -35,6 +35,16 @@ BEGIN
 
   IF NEW.is_banned IS DISTINCT FROM OLD.is_banned THEN
     RAISE EXCEPTION 'Unauthorized: Cannot change ban status without platform_admin privileges';
+  END IF;
+
+  IF NEW.terms_accepted_at        IS DISTINCT FROM OLD.terms_accepted_at
+  OR NEW.terms_version            IS DISTINCT FROM OLD.terms_version
+  OR NEW.privacy_accepted_at      IS DISTINCT FROM OLD.privacy_accepted_at
+  OR NEW.privacy_version          IS DISTINCT FROM OLD.privacy_version
+  OR NEW.intl_transfer_consent_at IS DISTINCT FROM OLD.intl_transfer_consent_at
+  OR NEW.intl_transfer_version    IS DISTINCT FROM OLD.intl_transfer_version
+  OR NEW.age_declared_at          IS DISTINCT FROM OLD.age_declared_at THEN
+    RAISE EXCEPTION 'Unauthorized: consent fields are written server-side only';
   END IF;
 
   RETURN NEW;

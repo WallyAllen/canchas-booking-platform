@@ -1,16 +1,22 @@
 "use client"
 
-/* eslint-disable @typescript-eslint/no-unused-vars */
-
-
 import { toast } from '@/components/ui/use-toast'
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-
-import { AlertCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { CheckCircle2, ChevronRight, MapPin, Calendar, Clock, CreditCard, Banknote, Info } from "lucide-react"
+import { MpQrCheckout } from "@/components/booking/mp-qr-checkout"
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  MapPin,
+  Calendar,
+  Clock,
+  QrCode,
+  Banknote,
+  Info,
+} from "lucide-react"
 
 interface BookingWizardProps {
   booking: {
@@ -26,21 +32,25 @@ interface BookingWizardProps {
     isPromo: boolean
     requireDeposit: boolean
     depositAmount: number
+    mpEnabled?: boolean
   }
 }
 
 export function BookingWizard({ booking }: BookingWizardProps) {
   const router = useRouter()
-
-  // Limpiar reserva si el usuario cierra la pestaña o navega hacia atrás en el navegador
-
+  const mpAvailable = Boolean(booking.mpEnabled)
 
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Mercado Pago queda deshabilitado ("Próximamente") hasta tener credenciales
-  // de producción; la transferencia bancaria es el método real por ahora.
-  const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'transfer'>('transfer')
+  const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'transfer'>(
+    mpAvailable ? 'mercadopago' : 'transfer'
+  )
+  const [mpCheckoutData, setMpCheckoutData] = useState<{
+    bookingId: string
+    initPoint: string
+    amountToPay: number
+  } | null>(null)
 
   const { depositAmount, requireDeposit } = booking
   const remainingAmount = booking.price - depositAmount
@@ -53,18 +63,49 @@ export function BookingWizard({ booking }: BookingWizardProps) {
     setError(null)
 
     try {
+      if (paymentMethod === 'mercadopago' && mpAvailable) {
+        const res = await fetch('/api/booking/create-preference', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Seña ${booking.courtName} - ${booking.venueName}`,
+            courtId: booking.courtId,
+            date: booking.date,
+            time: booking.time,
+          }),
+        })
+
+        const data = await res.json()
+        if (!res.ok) {
+          throw new Error(data.error || 'No se pudo iniciar el pago con Mercado Pago')
+        }
+
+        if (!data.preferenceId && data.initPoint) {
+          router.push(data.initPoint)
+          return
+        }
+
+        setMpCheckoutData({
+          bookingId: data.bookingId || booking.id || '',
+          initPoint: data.initPoint,
+          amountToPay: data.amountToPay ?? depositAmount,
+        })
+        setStep(3)
+        setLoading(false)
+        return
+      }
+
       const res = await fetch('/api/booking/create-transfer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           courtId: booking.courtId,
           date: booking.date,
-          time: booking.time
-        })
+          time: booking.time,
+        }),
       })
 
       const data = await res.json()
-
       if (!res.ok) {
         throw new Error(data.error || 'No se pudo crear la reserva')
       }
@@ -78,26 +119,29 @@ export function BookingWizard({ booking }: BookingWizardProps) {
     }
   }
 
-  // Helper date display
   const dateObj = new Date(`${booking.date}T12:00:00`)
-  const displayDate = dateObj.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const displayDate = dateObj.toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
 
   return (
     <div className="w-full">
       {/* Progress */}
       <div className="flex items-center justify-between mb-8 relative">
         <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-muted -z-10" />
-        <div 
-          className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-primary -z-10 transition-all duration-300" 
+        <div
+          className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-primary -z-10 transition-all duration-300"
           style={{ width: `${((step - 1) / 2) * 100}%` }}
         />
 
         {[1, 2, 3].map((num) => (
-          <div 
-            key={num} 
+          <div
+            key={num}
             className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 
-              ${step > num ? 'bg-primary border-primary text-primary-foreground' : 
-                step === num ? 'bg-background border-primary text-primary' : 
+              ${step > num ? 'bg-primary border-primary text-primary-foreground' :
+                step === num ? 'bg-background border-primary text-primary' :
                 'bg-background border-muted text-muted-foreground'}`}
           >
             {step > num ? <CheckCircle2 className="h-5 w-5" /> : num}
@@ -161,13 +205,12 @@ export function BookingWizard({ booking }: BookingWizardProps) {
                   setLoading(true)
                   try {
                     const { cancelPendingBooking } = await import('@/app/actions/booking')
-                    await cancelPendingBooking((booking.id || ''))
+                    await cancelPendingBooking(booking.id || '')
                   } catch (e) {
-          console.log((e as Error).message);
                     console.error(e)
                   }
                   router.back()
-                }} 
+                }}
                 disabled={loading}
               >
                 Cancelar
@@ -192,10 +235,9 @@ export function BookingWizard({ booking }: BookingWizardProps) {
           <CardContent className="p-6 md:p-8 space-y-8">
             <div>
               <h2 className="text-2xl font-bold">Resumen de Pago</h2>
-              <p className="text-muted-foreground mt-1">Para confirmar la reserva debes abonar la seña (30%).</p>
+              <p className="text-muted-foreground mt-1">Para confirmar la reserva debes abonar la seña.</p>
             </div>
 
-            {/* Desglose */}
             <div className="space-y-4 bg-muted/20 p-6 rounded-xl border border-border/50">
               <div className="flex justify-between items-center text-muted-foreground">
                 <span>Precio Total</span>
@@ -212,10 +254,38 @@ export function BookingWizard({ booking }: BookingWizardProps) {
               </div>
             </div>
 
-            {/* Método de pago */}
             <div className="space-y-3">
               <h3 className="font-semibold text-sm uppercase text-muted-foreground tracking-wider">Método de Pago</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {mpAvailable ? (
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === 'mercadopago'}
+                    className={`text-left border rounded-xl p-4 transition-all ${paymentMethod === 'mercadopago' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border/50 hover:bg-muted/50'}`}
+                    onClick={() => setPaymentMethod('mercadopago')}
+                  >
+                    <QrCode className={`h-6 w-6 mb-3 ${paymentMethod === 'mercadopago' ? 'text-primary' : 'text-muted-foreground'}`} />
+                    <p className="font-semibold text-sm">QR Mercado Pago (Instantáneo)</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Escaneá el QR o abrí Mercado Pago. Tu reserva se confirma al instante.
+                    </p>
+                  </button>
+                ) : (
+                  <div
+                    aria-disabled="true"
+                    className="border border-border/50 rounded-xl p-4 opacity-60 cursor-not-allowed relative"
+                  >
+                    <span className="absolute top-3 right-3 text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground px-2 py-1 rounded-full">
+                      No vinculado
+                    </span>
+                    <QrCode className="h-6 w-6 mb-3 text-muted-foreground" />
+                    <p className="font-semibold text-sm text-muted-foreground">QR Mercado Pago</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Este complejo recibe señas únicamente por transferencia bancaria.
+                    </p>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   aria-pressed={paymentMethod === 'transfer'}
@@ -224,20 +294,10 @@ export function BookingWizard({ booking }: BookingWizardProps) {
                 >
                   <Banknote className={`h-6 w-6 mb-3 ${paymentMethod === 'transfer' ? 'text-primary' : 'text-muted-foreground'}`} />
                   <p className="font-semibold text-sm">Transferencia</p>
-                  <p className="text-xs text-muted-foreground mt-1">Alias / CBU del complejo. Enviás el comprobante por el chat.</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Alias / CBU del complejo. Enviás el comprobante por el chat.
+                  </p>
                 </button>
-
-                <div
-                  aria-disabled="true"
-                  className="border border-border/50 rounded-xl p-4 opacity-60 cursor-not-allowed relative"
-                >
-                  <span className="absolute top-3 right-3 text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground px-2 py-1 rounded-full">
-                    Próximamente
-                  </span>
-                  <CreditCard className="h-6 w-6 mb-3 text-muted-foreground" />
-                  <p className="font-semibold text-sm text-muted-foreground">Mercado Pago</p>
-                  <p className="text-xs text-muted-foreground mt-1">Tarjetas de crédito, débito o dinero en cuenta.</p>
-                </div>
               </div>
             </div>
 
@@ -253,11 +313,27 @@ export function BookingWizard({ booking }: BookingWizardProps) {
                 Volver
               </Button>
               <Button className="w-full" onClick={handlePayment} disabled={loading}>
-                {loading ? "Reservando..." : "Reservar y ver datos de pago"}
+                {loading
+                  ? "Generando..."
+                  : paymentMethod === 'mercadopago'
+                  ? "Ver QR de pago"
+                  : "Reservar y ver CBU/Alias"}
               </Button>
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Step 3: QR Dinámico de Mercado Pago */}
+      {step === 3 && mpCheckoutData && (
+        <MpQrCheckout
+          bookingId={mpCheckoutData.bookingId}
+          courtId={booking.courtId}
+          venueName={booking.venueName}
+          amountToPay={mpCheckoutData.amountToPay}
+          initPoint={mpCheckoutData.initPoint}
+          onBack={() => setStep(2)}
+        />
       )}
     </div>
   )

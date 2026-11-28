@@ -13,17 +13,7 @@ export default async function DashboardLayout({
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) {
-    redirect('/login')
-  }
-
-  const { data: profile } = (await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single()) as { data: { role: string } | null }
-
-  if (profile?.role !== 'venue_admin' && profile?.role !== 'platform_admin') {
-    redirect('/')
+    redirect('/login?next=/dashboard')
   }
 
   return (

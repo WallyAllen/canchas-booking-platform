@@ -3,6 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { disconnectVenueMp } from "@/lib/mercadopago/oauth"
 
 export async function updateVenueProfile(formData: FormData) {
   const supabase = await createClient()
@@ -26,7 +27,7 @@ export async function updateVenueProfile(formData: FormData) {
     try {
       const q = encodeURIComponent(`${address}, ${city}, Argentina`)
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}`, {
-        headers: { 'User-Agent': 'ReservaYa MVP' }
+        headers: { 'User-Agent': 'El Potrero MVP' }
       })
       const data = await res.json()
       if (data && data.length > 0) {
@@ -145,5 +146,23 @@ export async function updateVenueTransferDetails(formData: FormData) {
     throw new Error("No se pudieron guardar los datos de transferencia")
   }
 
+  revalidatePath("/dashboard/venue")
+}
+
+export async function disconnectVenueMercadoPago(venueId: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error("No autenticado")
+
+  const { data: venue } = await supabase.from("venues")
+    .select("owner_id")
+    .eq("id", venueId)
+    .single()
+
+  if (!venue || venue.owner_id !== user.id) {
+    throw new Error("No autorizado")
+  }
+
+  await disconnectVenueMp(venueId)
   revalidatePath("/dashboard/venue")
 }

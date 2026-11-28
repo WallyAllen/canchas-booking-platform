@@ -128,6 +128,15 @@ export async function createPendingBooking(params: {
         (existing?.payment_status === 'pending' || existing?.payment_status === 'awaiting_verification')
 
       if (existing && esPropiaYPendiente) {
+        await adminSupabase
+          .from('bookings')
+          .update({
+            deposit_amount: depositAmount,
+            deposit_method: depositMethod,
+            total_price: price,
+          })
+          .eq('id', existing.id)
+
         return {
           bookingId: existing.id,
           venueId,

@@ -1,30 +1,17 @@
 import { NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { createPaymentPreference } from '@/lib/mercadopago/client'
+import { getVenueMpAccessToken } from '@/lib/mercadopago/oauth'
 import { createPendingBooking, BookingError } from '@/lib/booking/create-pending-booking'
 import { checkRateLimit, identityFrom, rateLimitedResponse } from '@/lib/rate-limit'
 import { CreatePendingBookingSchema, NonEmptyStringSchema } from '@/lib/utils/validators'
 
 export async function POST(request: Request) {
   try {
-    // Mercado Pago está deshabilitado hasta tener credenciales de producción.
-    // La UI lo muestra como "Próximamente" y no llega hasta acá, pero el
-    // endpoint sigue expuesto: sin este guard, un POST directo crearía la
-    // reserva y después fallaría al crear la preferencia, dejando basura.
-    if (!process.env.MERCADOPAGO_ACCESS_TOKEN) {
-      return NextResponse.json(
-        { error: 'El pago con Mercado Pago todavía no está disponible. Usá transferencia bancaria.' },
-        { status: 503 }
-      )
-    }
-
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
-    // Cada llamada crea una reserva 'pending', y una pending ocupa el turno
-    // hasta que la limpie el cron. Sin límite, un script puede bloquear todas
-    // las canchas de la plataforma sin pagar nada.
     const limit = await checkRateLimit({
       action: 'create-preference',
       identity: identityFrom(request, user.id),
@@ -33,9 +20,6 @@ export async function POST(request: Request) {
     })
     if (!limit.allowed) return rateLimitedResponse(limit.retryAfter)
 
-    // Zod en vez de chequear que no sean undefined: valida además que courtId
-    // sea un UUID y que la fecha y la hora tengan formato, en vez de dejar que
-    // un valor mal formado llegue hasta la consulta a Postgres.
     const body = await request.json()
     const parsed = CreatePendingBookingSchema.extend({ title: NonEmptyStringSchema }).safeParse(body)
     if (!parsed.success) {
@@ -46,6 +30,30 @@ export async function POST(request: Request) {
     }
     const { title, courtId, date, time } = parsed.data
 
+    // Antes de crear la reserva pendiente, verificamos que el complejo tenga
+    // Mercado Pago vinculado (o exista token global de respaldo).
+    const { data: courtRow } = await supabase
+      .from('courts')
+      .select('venue_id')
+      .eq('id', courtId)
+      .maybeSingle()
+
+    if (!courtRow) {
+      return NextResponse.json({ error: 'Cancha no encontrada' }, { status: 404 })
+    }
+
+    const venueAccessToken =
+      (await getVenueMpAccessToken(courtRow.venue_id)) ||
+      process.env.MERCADOPAGO_ACCESS_TOKEN ||
+      null
+
+    if (!venueAccessToken) {
+      return NextResponse.json(
+        { error: 'Este complejo todavía no vinculó Mercado Pago. Usá transferencia bancaria.' },
+        { status: 503 }
+      )
+    }
+
     const result = await createPendingBooking({
       courtId,
       date,
@@ -54,7 +62,6 @@ export async function POST(request: Request) {
       depositMethod: 'mercadopago'
     })
 
-    // Si se cubrió todo con créditos, confirmamos directo sin pasar por MP.
     if (result.amountToPay === 0) {
       const adminSupabase = createAdminClient()
       await adminSupabase.from('bookings')
@@ -63,6 +70,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         preferenceId: null,
+        bookingId: result.bookingId,
         initPoint: `/booking/${courtId}/success?booking_id=${result.bookingId}`
       })
     }
@@ -71,10 +79,17 @@ export async function POST(request: Request) {
       title,
       price: result.amountToPay,
       bookingId: result.bookingId,
-      courtId
+      courtId,
+      venueId: result.venueId,
+      accessToken: venueAccessToken,
     })
 
-    return NextResponse.json({ preferenceId: preference.id, initPoint: preference.init_point })
+    return NextResponse.json({
+      preferenceId: preference.id,
+      bookingId: result.bookingId,
+      initPoint: preference.init_point,
+      amountToPay: result.amountToPay,
+    })
   } catch (error: unknown) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: error.message }, { status: error.status })

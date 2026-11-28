@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { verifyWebhookSignature } from '@/lib/mercadopago/helpers'
+import { getVenueMpAccessToken } from '@/lib/mercadopago/oauth'
 import { createAdminClient } from '@/lib/supabase/server'
 import type { PaymentReconciliationReason } from '@/types/database'
 import { Payment } from 'mercadopago'
@@ -39,10 +40,13 @@ export async function POST(request: Request) {
       }
     }
 
-    // Inicializar MP
-    const client = new MercadoPagoConfig({ 
-      accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-dummy-token' 
-    })
+    // Inicializar MP con el token OAuth del complejo (si viene venue_id en la
+    // notification_url) o con el token global de respaldo.
+    const venueIdParam = searchParams.get('venue_id')
+    const venueToken = venueIdParam ? await getVenueMpAccessToken(venueIdParam) : null
+    const accessToken = venueToken || process.env.MERCADOPAGO_ACCESS_TOKEN || 'TEST-dummy-token'
+
+    const client = new MercadoPagoConfig({ accessToken })
     const payment = new Payment(client)
     
     // Obtener detalles reales del pago

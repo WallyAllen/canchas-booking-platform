@@ -2,8 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import Image from "next/image"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Star, MessageCircle } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Star } from "lucide-react"
+import { ReviewReplyBox } from "@/components/dashboard/reviews/review-reply-box"
 
 export const dynamic = 'force-dynamic'
 
@@ -19,33 +19,22 @@ export default async function ReviewsPage() {
   const venue = venues?.[0]
   if (!venue) redirect("/dashboard")
 
-  const { data: reviewsData } = await (supabase.from("reviews"))
+  const { data: reviewsData } = await supabase
+    .from("public_venue_reviews")
     .select("*")
     .eq("venue_id", venue.id)
     .order("created_at", { ascending: false })
 
-  const reviewsRaw = reviewsData || []
-
-  // `public_user_profiles` (038) reemplaza el join directo a `profiles`: está
-  // acotada a quienes publicaron una reseña, que es exactamente quién aparece
-  // acá, así que el lookup siempre resuelve. PostgREST no puede embeber una
-  // vista sin FK propia, por eso es una segunda consulta y no un join anidado.
-  const authorIds = Array.from(new Set(reviewsRaw.map((r) => r.user_id)))
-  const { data: authorsData } = authorIds.length
-    ? await supabase.from("public_user_profiles").select("id, full_name, avatar_url").in("id", authorIds)
-    : { data: [] }
-
-  const authorById = new Map((authorsData || []).map((a) => [a.id, a]))
-  const reviews = reviewsRaw.map((r) => ({
+  const reviews = (reviewsData || []).map((r) => ({
     ...r,
-    // El fallback no debería pisarse nunca: `reviews.user_id` tiene
-    // ON DELETE RESTRICT contra profiles, así que el autor siempre existe y
-    // siempre matchea el EXISTS de la vista. Está solo para no romper el tipo.
-    profiles: authorById.get(r.user_id) || { id: r.user_id, full_name: null, avatar_url: null },
+    profiles: {
+      full_name: r.author_name,
+      avatar_url: r.author_avatar_url,
+    },
   }))
 
   const averageRating = reviews.length > 0 
-    ? (reviews.reduce((acc: number, r: import("@/types/domain").ReviewWithDetails) => acc + r.rating, 0) / reviews.length).toFixed(1)
+    ? (reviews.reduce((acc: number, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
     : 0
 
   return (
@@ -78,7 +67,7 @@ export default async function ReviewsPage() {
       </div>
 
       <div className="space-y-4">
-        {reviews.length > 0 ? reviews.map((review: import("@/types/domain").ReviewWithDetails) => (
+        {reviews.length > 0 ? reviews.map((review) => (
           <Card key={review.id}>
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-4">
@@ -107,12 +96,10 @@ export default async function ReviewsPage() {
                 <p className="text-sm mb-4">{review.comment}</p>
               )}
 
-              <div className="pt-4 border-t border-border/50 flex justify-end">
-                <Button variant="outline" size="sm">
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Responder
-                </Button>
-              </div>
+              <ReviewReplyBox
+                reviewId={review.id}
+                initialResponse={review.venue_response}
+              />
             </CardContent>
           </Card>
         )) : (
