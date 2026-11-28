@@ -23,15 +23,16 @@ export function ScheduleNavigation({ currentDate }: { currentDate: string }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Button variant="outline" size="icon" onClick={() => navigateDays(-1)}>
-        <ChevronLeft className="h-4 w-4" />
+      <Button variant="outline" size="icon" aria-label="Día anterior" onClick={() => navigateDays(-1)}>
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </Button>
-      <Button variant="outline" className="min-w-[140px] justify-center" onClick={goToday}>
-        <CalendarIcon className="mr-2 h-4 w-4" />
+      {/* Muestra el día elegido pero lleva a hoy: el nombre accesible lo dice. */}
+      <Button variant="outline" className="min-w-[140px] justify-center" aria-label={`${currentDate}, ir a hoy`} onClick={goToday}>
+        <CalendarIcon className="mr-2 h-4 w-4" aria-hidden="true" />
         {currentDate}
       </Button>
-      <Button variant="outline" size="icon" onClick={() => navigateDays(1)}>
-        <ChevronRight className="h-4 w-4" />
+      <Button variant="outline" size="icon" aria-label="Día siguiente" onClick={() => navigateDays(1)}>
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </Button>
     </div>
   )
