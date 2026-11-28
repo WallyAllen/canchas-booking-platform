@@ -1,6 +1,8 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import Link from "next/link"
+import { calendarHours } from "@/lib/utils/scheduleHours"
 import { Card,} from "@/components/ui/card"
 
 import { ScheduleNavigation } from "@/components/dashboard/schedule/schedule-navigation"
@@ -27,11 +29,19 @@ export default async function SchedulePage({
   const todayStr = new Date().toISOString().split('T')[0]
   const currentDate = searchParams.date || todayStr
 
+  const courtIds = venue.courts.map((c) => c.id)
+
   // Fetch bookings for that date
   const { data: bookingsData } = await supabase.from("bookings")
     .select("*, courts(name)")
-    .in("court_id", venue.courts.map((c) => c.id))
+    .in("court_id", courtIds)
     .eq("booking_date", currentDate)
+
+  // B1: las horas de la grilla salen de las tarifas, como en la grilla pública.
+  const { data: rulesData } = await supabase.from("pricing_rules")
+    .select("court_id, day_of_week, start_time, end_time")
+    .in("court_id", courtIds)
+  const pricingRules = rulesData || []
 
   const bookingsRaw = bookingsData || []
 
@@ -49,8 +59,14 @@ export default async function SchedulePage({
     profiles: nameByBooking.has(b.id) ? { full_name: nameByBooking.get(b.id) ?? null } : null,
   }))
 
-  // Horarios para mostrar (MVP: 16:00 a 23:00)
-  const hours = [16, 17, 18, 19, 20, 21, 22, 23]
+  // Antes era 16 a 23 fijo y una reserva fuera de ese rango no se dibujaba.
+  // Ahora son las horas con tarifa más las de cada reserva del día.
+  const hours = calendarHours({
+    rules: pricingRules,
+    courtIds,
+    date: currentDate,
+    bookingStartTimes: bookings.map((b) => b.start_time),
+  })
 
   return (
     <div className="space-y-6">
@@ -61,13 +77,22 @@ export default async function SchedulePage({
         </div>
         <div className="flex items-center gap-2">
           <ScheduleNavigation currentDate={currentDate} />
-          <ManualBookingModal courts={venue.courts} currentDate={currentDate} />
+          <ManualBookingModal courts={venue.courts} pricingRules={pricingRules} currentDate={currentDate} />
         </div>
       </div>
 
       <Card className="overflow-hidden">
+        {hours.length === 0 ? (
+          <div className="py-10 px-4 text-center">
+            <p className="font-medium">No hay tarifas para este día</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              La grilla muestra las horas que tienen tarifa. Cargalas en{" "}
+              <Link href="/dashboard/courts" className="underline underline-offset-4">Canchas</Link>.
+            </p>
+          </div>
+        ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[800px]">
+          <div style={{ minWidth: Math.max(800, 150 + hours.length * 80) }}>
             {/* Header / Horas */}
             <div className="grid grid-cols-[150px_1fr] bg-muted/50 border-b">
               <div className="p-4 font-medium flex items-center justify-center border-r">
@@ -76,7 +101,7 @@ export default async function SchedulePage({
               <div className="grid" style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}>
                 {hours.map(hour => (
                   <div key={hour} className="p-4 font-medium text-sm text-center border-r last:border-r-0">
-                    {hour}:00
+                    {String(hour).padStart(2, "0")}:00
                   </div>
                 ))}
               </div>
@@ -103,7 +128,7 @@ export default async function SchedulePage({
                       {courtBookings.map((booking) => {
                         const startHour = parseInt(booking.start_time.split(':')[0])
                         const index = hours.indexOf(startHour)
-                        if (index === -1) return null // Fuera de horario
+                        if (index === -1) return null // No pasa: calendarHours incluye la hora de cada reserva
 
                         const statusColor = booking.status === 'cancelled' ? 'bg-red-100 text-red-800 border-red-200' :
                           booking.payment_status === 'paid' ? 'bg-green-100 text-green-800 border-green-200' :
@@ -130,6 +155,7 @@ export default async function SchedulePage({
             </div>
           </div>
         </div>
+        )}
       </Card>
     </div>
   )

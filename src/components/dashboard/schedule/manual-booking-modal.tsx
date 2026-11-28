@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
+import { ALL_HOURS, dayOfWeekFromIsoDate, tariffHours, type TariffWindow } from "@/lib/utils/scheduleHours"
 import { createManualBooking } from "@/app/dashboard/schedule/actions"
 
 interface Court {
@@ -12,10 +13,31 @@ interface Court {
   type: string
 }
 
-export function ManualBookingModal({ courts, currentDate }: { courts: Court[], currentDate: string }) {
+interface ManualBookingModalProps {
+  courts: Court[]
+  pricingRules: TariffWindow[]
+  currentDate: string
+}
+
+export function ManualBookingModal({ courts, pricingRules, currentDate }: ManualBookingModalProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const hours = [16, 17, 18, 19, 20, 21, 22, 23]
+  const [courtId, setCourtId] = useState(courts[0]?.id ?? "")
+  const [date, setDate] = useState(currentDate)
+
+  // Horas con tarifa para esa cancha y ese día. Sin tarifa se ofrecen las 24:
+  // el canchero puede cargar un turno igual.
+  const courtHours = date ? tariffHours(pricingRules, [courtId], dayOfWeekFromIsoDate(date)) : []
+  const hours = courtHours.length > 0 ? courtHours : ALL_HOURS
+
+  function handleOpenChange(next: boolean) {
+    // El modal sobrevive al cambiar de día en el calendario: arranca en el día que se está viendo.
+    if (next) {
+      setDate(currentDate)
+      setCourtId(courts[0]?.id ?? "")
+    }
+    setOpen(next)
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -31,7 +53,7 @@ export function ManualBookingModal({ courts, currentDate }: { courts: Court[], c
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={
         <Button className="ml-2">
           <Plus className="mr-2 h-4 w-4" /> Nuevo Turno
@@ -44,7 +66,7 @@ export function ManualBookingModal({ courts, currentDate }: { courts: Court[], c
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <label className="text-sm font-medium leading-none">Cancha</label>
-            <select name="court_id" required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <select name="court_id" required value={courtId} onChange={(e) => setCourtId(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
               {courts.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -54,14 +76,15 @@ export function ManualBookingModal({ courts, currentDate }: { courts: Court[], c
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-sm font-medium leading-none">Fecha</label>
-              <input name="date" type="date" required defaultValue={currentDate} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              <input name="date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium leading-none">Horario</label>
               <select name="time" required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                {hours.map(h => (
-                  <option key={h} value={`${h}:00:00`}>{h}:00 hs</option>
-                ))}
+                {hours.map(h => {
+                  const hh = String(h).padStart(2, "0")
+                  return <option key={h} value={`${hh}:00:00`}>{hh}:00 hs</option>
+                })}
               </select>
             </div>
           </div>
