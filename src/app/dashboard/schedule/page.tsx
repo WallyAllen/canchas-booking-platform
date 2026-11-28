@@ -7,7 +7,8 @@ import { calendarHours } from "@/lib/utils/scheduleHours"
 import { Card,} from "@/components/ui/card"
 
 import { ScheduleNavigation } from "@/components/dashboard/schedule/schedule-navigation"
-import { ManualBookingModal } from "@/components/dashboard/schedule/manual-booking-modal"
+import { ManualBookingProvider, NewBookingButton } from "@/components/dashboard/schedule/manual-booking-modal"
+import { ScheduleGrid } from "@/components/dashboard/schedule/schedule-grid"
 
 export const dynamic = 'force-dynamic'
 
@@ -71,6 +72,7 @@ export default async function SchedulePage({
   })
 
   return (
+    <ManualBookingProvider courts={venue.courts} pricingRules={pricingRules} currentDate={currentDate}>
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -79,7 +81,7 @@ export default async function SchedulePage({
         </div>
         <div className="flex items-center gap-2">
           <ScheduleNavigation currentDate={currentDate} />
-          <ManualBookingModal courts={venue.courts} pricingRules={pricingRules} currentDate={currentDate} />
+          <NewBookingButton />
         </div>
       </div>
 
@@ -93,72 +95,10 @@ export default async function SchedulePage({
             </p>
           </div>
         ) : (
-        <div className="overflow-x-auto">
-          <div style={{ minWidth: Math.max(800, 150 + hours.length * 80) }}>
-            {/* Header / Horas */}
-            <div className="grid grid-cols-[150px_1fr] bg-muted/50 border-b">
-              <div className="p-4 font-medium flex items-center justify-center border-r">
-                Cancha
-              </div>
-              <div className="grid" style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}>
-                {hours.map(hour => (
-                  <div key={hour} className="p-4 font-medium text-sm text-center border-r last:border-r-0">
-                    {String(hour).padStart(2, "0")}:00
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Filas / Canchas */}
-            <div className="divide-y">
-              {venue.courts.map((court) => {
-                const courtBookings = bookings.filter((b) => b.court_id === court.id)
-
-                return (
-                  <div key={court.id} className="grid grid-cols-[150px_1fr] bg-card">
-                    <div className="p-4 font-medium border-r flex flex-col justify-center">
-                      <span className="truncate">{court.name}</span>
-                      <span className="text-xs text-muted-foreground capitalize">{court.type}</span>
-                    </div>
-                    <div className="grid relative" style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}>
-                      {/* Celdas de fondo */}
-                      {hours.map(hour => (
-                        <div key={hour} className="h-full min-h-[80px] border-r last:border-r-0 border-dashed hover:bg-muted/30 transition-colors cursor-pointer" />
-                      ))}
-
-                      {/* Bloques de reservas */}
-                      {courtBookings.map((booking) => {
-                        const startHour = parseInt(booking.start_time.split(':')[0])
-                        const index = hours.indexOf(startHour)
-                        if (index === -1) return null // No pasa: calendarHours incluye la hora de cada reserva
-
-                        const statusColor = booking.status === 'cancelled' ? 'bg-red-100 text-red-800 border-red-200' :
-                          booking.payment_status === 'paid' ? 'bg-green-100 text-green-800 border-green-200' :
-                          'bg-blue-100 text-blue-800 border-blue-200'
-
-                        return (
-                          <div 
-                            key={booking.id}
-                            className={`absolute top-2 bottom-2 rounded-md border p-2 text-xs overflow-hidden cursor-pointer shadow-xs ${statusColor}`}
-                            style={{ 
-                              left: `calc(${(index / hours.length) * 100}% + 4px)`, 
-                              width: `calc(${(1 / hours.length) * 100}% - 8px)`
-                            }}
-                          >
-                            <div className="font-bold truncate">{booking.manual_client_name || booking.profiles?.full_name || 'Sin Nombre'}</div>
-                            <div className="truncate">{booking.start_time.substring(0, 5)} hs</div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>
+        <ScheduleGrid hours={hours} courts={venue.courts} bookings={bookings} />
         )}
       </Card>
     </div>
+    </ManualBookingProvider>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calendarHours, dayOfWeekFromIsoDate } from '@/lib/utils/scheduleHours'
+import { calendarHours, dayOfWeekFromIsoDate, isSlotOccupied } from '@/lib/utils/scheduleHours'
 
 // 2026-11-27 es viernes (day_of_week = 5).
 const FRIDAY = '2026-11-27'
@@ -65,5 +65,27 @@ describe('calendarHours (B1)', () => {
     expect(
       calendarHours({ rules: [], courtIds: ['a'], date: FRIDAY, bookingStartTimes: [] })
     ).toEqual([])
+  })
+})
+
+describe('isSlotOccupied (B9)', () => {
+  const bookings = [
+    { court_id: 'a', start_time: '20:00:00', status: 'confirmed' },
+    { court_id: 'a', start_time: '18:00:00', status: 'cancelled' },
+    { court_id: 'b', start_time: '19:00:00', status: 'pending' },
+  ]
+
+  it('una reserva vigente ocupa la celda de su hora de inicio', () => {
+    expect(isSlotOccupied(bookings, 'a', 20)).toBe(true)
+    expect(isSlotOccupied(bookings, 'b', 19)).toBe(true)
+  })
+
+  it('una reserva cancelada libera la celda, igual que el índice único de la 008', () => {
+    expect(isSlotOccupied(bookings, 'a', 18)).toBe(false)
+  })
+
+  it('no mezcla canchas ni horas', () => {
+    expect(isSlotOccupied(bookings, 'b', 20)).toBe(false)
+    expect(isSlotOccupied(bookings, 'a', 21)).toBe(false)
   })
 })

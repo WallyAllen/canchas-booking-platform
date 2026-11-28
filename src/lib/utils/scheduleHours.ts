@@ -74,3 +74,23 @@ export function calendarHours({
   }
   return Array.from(hours).sort((a, b) => a - b)
 }
+
+/**
+ * Si la celda de esa cancha y hora del calendario tiene una reserva vigente.
+ *
+ * Mira la hora de inicio, igual que el calendario dibuja cada reserva. Una
+ * cancelada no ocupa, como en el índice único de la 008. Los turnos de más de
+ * una hora no marcan la celda siguiente: eso llega con B2.
+ */
+export function isSlotOccupied(
+  bookings: { court_id: string; start_time: string; status: string | null }[],
+  courtId: string,
+  hour: number
+): boolean {
+  return bookings.some(
+    (b) =>
+      b.court_id === courtId &&
+      b.status !== 'cancelled' &&
+      parseInt(b.start_time.split(':')[0], 10) === hour
+  )
+}
