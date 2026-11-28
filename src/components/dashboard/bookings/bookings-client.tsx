@@ -13,6 +13,7 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { CalendarIcon, ArrowUpDown, LayoutList, Grid } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { bookingStatusLabel, paymentStatusLabel } from "@/lib/booking/statusLabels"
 
 export interface Booking {
   id: string
@@ -182,16 +183,13 @@ export function BookingsClient({ initialBookings, courts }: BookingsClientProps)
                           booking.status === 'confirmed' ? 'border-green-500/20 text-green-600 dark:text-green-400 bg-green-500/10 font-bold' : 
                           'border-blue-500/20 text-blue-600 dark:text-blue-400 bg-blue-500/10 font-bold'
                         }>
-                          {booking.status === 'confirmed' ? 'Confirmada' : 
-                           booking.status === 'cancelled' ? 'Cancelada' : 
-                           booking.status === 'completed' ? 'Completada' : 'No Show'}
+                          {bookingStatusLabel(booking.status)}
                         </Badge>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="font-medium">${booking.total_price.toLocaleString('es-AR')}</div>
                         <div className="text-xs text-muted-foreground capitalize">
-                          {booking.payment_status === 'paid' ? 'Pagado' : 
-                           booking.payment_status === 'pending' ? 'Pendiente' : booking.payment_status}
+                          {paymentStatusLabel(booking.payment_status)}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-muted-foreground">
@@ -247,7 +245,7 @@ export function BookingsClient({ initialBookings, courts }: BookingsClientProps)
                                   {booking.profiles?.full_name || 'Sin Nombre'}
                                 </span>
                                 <Badge variant="outline" className="text-[10px] px-1 h-4 bg-background/50 backdrop-blur-sm">
-                                  {booking.payment_status === 'paid' ? 'Pagado' : 'Pend.'}
+                                  {paymentStatusLabel(booking.payment_status)}
                                 </Badge>
                               </div>
                               

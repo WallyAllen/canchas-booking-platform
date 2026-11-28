@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { bookingStatusLabel } from "@/lib/booking/statusLabels"
 import { todayArgentina } from "@/lib/utils/dates"
 import { MetricCard } from "@/components/dashboard/metric-card"
 import { Calendar as CalendarIcon, CheckCircle, Clock, TrendingUp, AlertCircle } from "lucide-react"
@@ -118,7 +119,7 @@ export default async function DashboardOverview() {
                         ${b.status === 'cancelled' ? 'bg-red-100 text-red-800' : 
                           b.status === 'confirmed' ? 'bg-green-100 text-green-800' : 
                           'bg-yellow-100 text-yellow-800'}`}>
-                        {b.status || 'Pendiente'}
+                        {bookingStatusLabel(b.status)}
                       </span>
                     </div>
                   </div>

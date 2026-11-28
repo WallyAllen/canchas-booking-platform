@@ -86,7 +86,7 @@ export function BookingActions({ bookingId, status, paymentStatus }: { bookingId
         {status !== 'no_show' && status !== 'completed' && status !== 'cancelled' && (
           <DropdownMenuItem onClick={() => handleStatusChange('no_show')} className="text-amber-600">
             <UserX className="mr-2 h-4 w-4" />
-            Marcar No-show
+            Marcar que no se presentó
           </DropdownMenuItem>
         )}
         {paymentStatus !== 'paid' && status !== 'cancelled' && (
