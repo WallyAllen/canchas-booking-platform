@@ -4,8 +4,10 @@
 //   node scripts/legal/upload-legal-docs.mjs --check
 //     Solo verifica que el SHA-256 de cada archivo coincida con documents.ts.
 //
-//   node --env-file=.env.local scripts/legal/upload-legal-docs.mjs
+//   node --experimental-websocket --env-file=.env.local scripts/legal/upload-legal-docs.mjs
 //     Verifica, sube y vuelve a descargar cada objeto para compararlo.
+//     El flag --experimental-websocket es necesario en Node 20 (supabase-js
+//     necesita WebSocket global); en Node 22+ no hace falta.
 //
 // Si algún hash no coincide con documents.ts, no sube nada.
 
