@@ -10,7 +10,11 @@
  * Si el texto de un .md cambia, hay que:
  *   1. Recalcular con `shasum -a 256 legal/<archivo>.md`
  *   2. Subir el número de versión acá
- * `documents.test.ts` falla si el hash queda desincronizado del archivo.
+ *   3. Volver a subir los archivos al bucket privado `legal-documents`:
+ *      `node --env-file=.env.local scripts/legal/upload-legal-docs.mjs`
+ * El texto se lee de Supabase Storage (load-legal-source.ts), que rechaza
+ * cualquier archivo cuyo SHA-256 no coincida con el de acá.
+ * `documents.test.ts` falla si el hash queda desincronizado del archivo local.
  */
 export const LEGAL_DOCUMENTS = {
   terminos: {

@@ -1,7 +1,6 @@
-import fs from 'fs'
-import path from 'path'
 import React from 'react'
 import { LEGAL_IDENTITY } from './identity'
+import { loadLegalSource } from './load-legal-source'
 
 function interpolatePlaceholders(text: string): string {
   return text
@@ -94,7 +93,7 @@ function renderInline(text: string): React.ReactNode[] {
   })
 }
 
-export function LegalDocumentView({
+export async function LegalDocumentView({
   sourcePath,
   version,
   sha256,
@@ -103,8 +102,7 @@ export function LegalDocumentView({
   version: string
   sha256: string
 }) {
-  const fullPath = path.resolve(process.cwd(), sourcePath)
-  const raw = fs.readFileSync(fullPath, 'utf8')
+  const raw = await loadLegalSource(sourcePath)
   const cleaned = cleanLegalMarkdown(raw)
   const lines = cleaned.split('\n')
 
