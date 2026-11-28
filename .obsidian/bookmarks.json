@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "type": "file", "ctime": 1795737600000, "path": "Inicio.md", "title": "Inicio El Potrero" },
+    { "type": "file", "ctime": 1795737600000, "path": "Obsidian/04 Plan de trabajo/Estado actual.md", "title": "Estado actual" },
+    { "type": "file", "ctime": 1795737600000, "path": "Obsidian/04 Plan de trabajo/Pendientes y bloqueos.md", "title": "Pendientes y bloqueos" },
+    { "type": "file", "ctime": 1795737600000, "path": "Obsidian/02 Arquitectura/Zonas sensibles.md", "title": "Zonas sensibles" },
+    { "type": "file", "ctime": 1795737600000, "path": "AGENTS.md", "title": "AGENTS (reglas del repo)" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "alwaysUpdateLinks": true,
+  "newLinkFormat": "absolute",
+  "useMarkdownLinks": false,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "Obsidian/00 Entrada",
+  "attachmentFolderPath": "Obsidian/Adjuntos",
+  "userIgnoreFilters": [
+    "node_modules/",
+    ".next/",
+    "src/",
+    "supabase/",
+    "public/",
+    "test/",
+    "scripts/",
+    "coverage/",
+    ".claude/",
+    ".cursor/",
+    ".playwright-mcp/",
+    ".agents/"
+  ],
+  "showInlineTitle": false,
+  "propertiesInDocument": "hidden"
+}
