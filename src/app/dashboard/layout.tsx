@@ -23,7 +23,9 @@ export default async function DashboardLayout({
         <aside className="w-full md:w-64">
           <Sidebar />
         </aside>
-        <main className="flex-1 p-4 md:p-8">
+        {/* min-w-0: sin esto el main crece al ancho de la grilla del calendario
+            y estira toda la página, en vez de que la grilla se deslice adentro. */}
+        <main className="min-w-0 flex-1 p-4 md:p-8">
           {children}
         </main>
       </div>
