@@ -60,10 +60,14 @@ Sobre `main` mergeado (`2764f64`):
 - [x] `npm run lint`
 - [x] `npm run test`: 133 tests
 - [x] `npm run build`
+- [x] **Desplegado en producción** el 28/11 con el push de `main` hasta `a45f999`.
+  - Deploy: `dpl_Auf5YmszkK6FB7QsEri2Kv1hy5kV`, en https://elpotrero-jrvw13nyn-landing-page-7035.vercel.app, que es lo que sirve https://elpotrero-dev.vercel.app.
+  - Sin errores de runtime en la primera media hora.
+  - Smoke test de solo lectura OK: home, `/search`, `/login` y la página de un complejo.
 
 ## Sin verificar
 
-- **Producción:** nada de esto está desplegado; el push a `main` está pendiente.
+- **Panel en producción:** el smoke test no entró al panel del complejo, porque no hay usuario de prueba en producción y no se hicieron reservas. El panel se probó en local.
 - **Base real de Supabase:** no se miró. Las consultas «a la base real» de esta sesión fueron por el MCP de Supabase, que está conectado a otro proyecto (un e-commerce sin relación), y dieron timeout. Ver [[docs/ai-memory/supabase-mcp-wrong-project]]. Falta revisar con la CLI y `--db-url`:
   - si hay datos que violen la restricción de B2;
   - si hay reseñas de dueños sobre sus propios complejos;

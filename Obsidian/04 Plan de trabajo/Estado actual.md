@@ -9,7 +9,7 @@ actualizado: 2026-11-28
 
 ## Resumen vigente
 
-**28/11/2026.** La etapa 0 del panel del complejo está en `main` con el merge `2764f64`: B1, B3, B5, B6, B7, B9 y B11 a B13. Se probó en el navegador contra Supabase local y **todavía no se desplegó**. Quedan B2 y B4 (zona sensible, en una rama aparte), B8 (espera una decisión) y B10. Ver [[Obsidian/07 Operacion/Sesion 2026-11-28 Etapa 0 del panel|la sesión del 28/11]].
+**28/11/2026.** La etapa 0 del panel del complejo está en `main` con el merge `2764f64`: B1, B3, B5, B6, B7, B9 y B11 a B13. Se probó en el navegador contra Supabase local y está **desplegado en producción** (https://elpotrero-dev.vercel.app, deploy de `a45f999`). Quedan B2 y B4 (zona sensible, en una rama aparte), B8 (espera una decisión) y B10. Ver [[Obsidian/07 Operacion/Sesion 2026-11-28 Etapa 0 del panel|la sesión del 28/11]].
 
 **27/11/2026.** El código de las fases 1 a 3 del [[Obsidian/04 Plan de trabajo/Plan de lanzamiento|plan de lanzamiento]] está en `main`, con las migraciones hasta la `048`. Lo que frena el lanzamiento ya no es programar: son **trámites y terceros** (CUIT, abogado, Registro Nacional), la **verificación en la base real** y la **prueba de cobro de punta a punta**.
 
