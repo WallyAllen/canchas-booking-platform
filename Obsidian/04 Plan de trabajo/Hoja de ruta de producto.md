@@ -60,7 +60,7 @@ Son todos del lado del complejo. Ninguno rompe el build, y varios hacen que el c
   > [!danger] Primero, que el dueño no pueda reseñar su propio complejo — `zona sensible`
   > La reserva manual se guarda con `user_id` del dueño. Si queda `paid`, el cron de la `023` la completa, y la policy de INSERT de `reviews` (`024`) no excluye al dueño: podría dejar una reseña por cada turno manual cobrado, y `review-section.tsx` hasta le muestra el formulario. Por la API ya es posible hoy, porque `protect_booking_fields` le deja cambiar `status` y `payment_status` de las reservas de su complejo.
   > **Arreglo:** una policy de INSERT en `reviews` que excluya al dueño del complejo (`NOT EXISTS` sobre `venues` con `owner_id = auth.uid()` e `id = reviews.venue_id`). Va en la rama de zona sensible junto con B2, con un test de integración: el dueño no puede reseñar su complejo y un jugador con reserva completada sí.
-  > **Revisar en la base** si ya hay reseñas de dueños sobre sus complejos. El 27/11 la consulta dio timeout: `select count(*) from reviews r join venues v on v.id = r.venue_id where v.owner_id = r.user_id;`
+  > **Revisar en la base real** si ya hay reseñas de dueños sobre sus complejos, con la CLI y `--db-url`: el MCP de Supabase apunta a otro proyecto ([[docs/ai-memory/supabase-mcp-wrong-project]]). Consulta: `select count(*) from reviews r join venues v on v.id = r.venue_id where v.owner_id = r.user_id;`
   > **Después**, en `fix/etapa-0-panel`: la casilla «Ya está cobrado» en la reserva manual.
   > La conciliación de la `032` no ve una reserva `paid` sin pago de Mercado Pago: solo se alimenta del webhook cuando llega un pago sin reserva.
   > La 032 no lo bloquea; solo falta la policy de reviews.

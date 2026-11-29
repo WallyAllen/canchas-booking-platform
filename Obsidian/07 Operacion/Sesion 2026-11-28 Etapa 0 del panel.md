@@ -64,11 +64,11 @@ Sobre `main` mergeado (`2764f64`):
 ## Sin verificar
 
 - **Producción:** nada de esto está desplegado; el push a `main` está pendiente.
-- **Base real de Supabase:** dio timeout toda la sesión. No se revisó:
+- **Base real de Supabase:** no se miró. Las consultas «a la base real» de esta sesión fueron por el MCP de Supabase, que está conectado a otro proyecto (un e-commerce sin relación), y dieron timeout. Ver [[docs/ai-memory/supabase-mcp-wrong-project]]. Falta revisar con la CLI y `--db-url`:
   - si hay datos que violen la restricción de B2;
   - si hay reseñas de dueños sobre sus propios complejos;
   - qué migraciones están aplicadas.
-- **Hueco de insert de reservas** (policy de `002`): lo confirmó otra sesión leyendo las migraciones. Está sin arreglar y espera la aprobación del SQL.
+- **Hueco de insert de reservas** (policy de `002`): lo confirmó otra sesión leyendo las migraciones. Está sin arreglar y espera la aprobación del SQL. Esa sesión tampoco pudo mirar la base real, por el mismo motivo.
 
 ## Quedó afuera
 

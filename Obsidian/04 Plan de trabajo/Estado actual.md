@@ -14,7 +14,7 @@ actualizado: 2026-11-28
 **27/11/2026.** El código de las fases 1 a 3 del [[Obsidian/04 Plan de trabajo/Plan de lanzamiento|plan de lanzamiento]] está en `main`, con las migraciones hasta la `048`. Lo que frena el lanzamiento ya no es programar: son **trámites y terceros** (CUIT, abogado, Registro Nacional), la **verificación en la base real** y la **prueba de cobro de punta a punta**.
 
 > [!warning] Sin verificar
-> Sobre `2764f64` pasan `type-check`, `lint`, `test` (133 tests) y `build`. Sigo sin saber qué migraciones están aplicadas en el Supabase real: el 28/11 la base no respondió desde el MCP. Las 48 migraciones sí se aplicaron sin error en local.
+> Sobre `2764f64` pasan `type-check`, `lint`, `test` (133 tests) y `build`. Sigo sin saber qué migraciones están aplicadas en el Supabase real (`kgesjcpyvesqgcouorlz`): el MCP de Supabase de esta PC está conectado a otro proyecto, así que hay que mirarlo con la CLI y `--db-url` (ver [[docs/ai-memory/supabase-mcp-wrong-project]]). Las 48 migraciones sí se aplicaron sin error en local.
 
 ## Hitos
 
