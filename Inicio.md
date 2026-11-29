@@ -20,7 +20,7 @@ Plataforma web para reservar canchas de fútbol 5 en La Plata. El jugador paga u
 
 ![[Obsidian/04 Plan de trabajo/Estado actual#Resumen vigente]]
 
-**Siguiente trabajo:** [[Obsidian/04 Plan de trabajo/Pendientes y bloqueos|Pendientes y bloqueos]] · [[Obsidian/04 Plan de trabajo/Plan de lanzamiento|Plan de lanzamiento]]
+**Siguiente trabajo:** [[Obsidian/04 Plan de trabajo/Pendientes y bloqueos|Pendientes y bloqueos]] · [[Obsidian/04 Plan de trabajo/Plan de lanzamiento|Plan de lanzamiento]] · [[Obsidian/04 Plan de trabajo/Hoja de ruta de producto|Hoja de ruta de producto]]
 
 ## Mapa
 
@@ -31,6 +31,7 @@ Plataforma web para reservar canchas de fútbol 5 en La Plata. El jugador paga u
 | Zonas sensibles | [[Obsidian/02 Arquitectura/Zonas sensibles\|Zonas sensibles]] | Dónde un error no rompe el build pero sí abre un agujero |
 | Funciones | [[Obsidian/03 Funcionalidades/Funcionalidades\|Funcionalidades]] | Estado y evidencia por capacidad |
 | Plan | [[Obsidian/04 Plan de trabajo/Plan de lanzamiento\|Plan de lanzamiento]] | Fases 0 a 5 y el portón de los ocho bloqueantes |
+| Hoja de ruta | [[Obsidian/04 Plan de trabajo/Hoja de ruta de producto\|Hoja de ruta de producto]] | Bugs del panel y lo que falta para competir con AlquiláTuCancha |
 | Validación | [[Obsidian/05 Validacion/Validacion\|Validacion]] | Ciclo de verificación, tests y auditorías |
 | Decisiones | [[Obsidian/06 Decisiones/Decisiones\|Decisiones]] | Qué está cerrado y no se reabre, y qué sigue abierto |
 | Operación | [[Obsidian/07 Operacion/Operacion\|Operacion]] | Comandos, deploy, crons, variables y textos legales |

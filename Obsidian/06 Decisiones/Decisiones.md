@@ -32,6 +32,10 @@ Vienen de [[PLAN-LANZAMIENTO#Ya decidido · no reabrir]]. Cada una volvió a la 
 | Nombre comercial único (0.7) | Legales y código dicen **El Potrero**; [[AGENTS]] y parte del contexto dicen ReservaYa o CanchApp | Coherencia de la cláusula de identidad y de marca |
 | Historial entre complejos (0.5) | Cerrar la correlación por `reviews.user_id` o cambiar la cláusula 4.1 | Texto de privacidad |
 | Brevo o Resend (0.6) | Migrar después de publicar exige versión nueva y aviso a todos con 10 días | Proveedores en la política |
-| Comisión de la plataforma | Sin definir desde la ronda 2 | Esquema y encuadre fiscal |
+| Comisión de la plataforma | Sin definir desde la ronda 2. Opciones: abono mensual (como ATC), comisión por reserva o gratis durante un piloto. Ver [[Obsidian/01 Producto/Competencia AlquilaTuCancha\|Competencia]] | Esquema, encuadre fiscal y la oferta a los complejos del piloto |
+| ¿Un dueño, varios complejos? | El panel solo toma `venues[0]` (bug B8) | Selector de complejo en el panel |
+| ¿Empleados con acceso al panel? | El encargado cobra y carga turnos, pero no ve totales ni configuración | Hoja de ruta 4.3 y RLS por rol |
+| Cobro de los turnos fijos | En el lugar cada semana, por mes adelantado o con seña online | [[Obsidian/03 Funcionalidades/Turnos fijos\|Turnos fijos]] y [[Obsidian/03 Funcionalidades/Caja y cobro en el lugar\|Caja]] |
+| App de mostrador | Propuesta: PWA primero y Tauri solo si hace falta. Ver [[Obsidian/03 Funcionalidades/App de mostrador\|App de mostrador]] | Hoja de ruta 4.1 y 4.2 |
 | Alta de complejos self-serve o moderada | Quedó sin decidir en la ronda 2 | Policy de `venue_admin` |
 | ¿`PLAN-LANZAMIENTO.md` vuelve a `.gitignore`? | Se subió solo para pasarlo de dispositivo | Nada |
