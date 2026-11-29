@@ -4,6 +4,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { courtCoversHour, tariffHours } from "@/lib/utils/scheduleHours"
 import { Button } from "@/components/ui/button"
 import { CalendarIcon, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { CourtItem } from "./court-list"
@@ -14,12 +15,6 @@ interface AvailabilityGridProps {
   courts: CourtItem[]
   /** Tarifas del complejo: definen qué horas se pueden reservar cada día. */
   pricingRules: PricingRule[]
-}
-
-/** "HH:MM[:SS]" -> minutos desde medianoche. */
-function toMinutes(hhmm: string) {
-  const [h, m] = hhmm.split(":")
-  return parseInt(h, 10) * 60 + parseInt(m ?? "0", 10)
 }
 
 export function AvailabilityGrid({ venueId, courts, pricingRules }: AvailabilityGridProps) {
@@ -45,21 +40,12 @@ export function AvailabilityGrid({ venueId, courts, pricingRules }: Availability
   // un complejo con tarifa desde las 10:00 no podía vender la mañana, y se
   // ofrecían horarios sin tarifa que al reservarse fallaban, porque
   // createPendingBooking rechaza un turno sin precio configurado.
+  //
+  // El cálculo vive en scheduleHours para que el calendario del panel use el mismo.
   const dayOfWeek = selectedDate.getDay()
-  const rulesForDay = pricingRules.filter((r) => r.day_of_week === dayOfWeek)
-
-  /** Un turno se puede reservar si su hora de inicio cae dentro de alguna tarifa. */
-  const courtCoversHour = (courtId: string, hour: number) =>
-    rulesForDay.some(
-      (r) =>
-        r.court_id === courtId &&
-        hour * 60 >= toMinutes(r.start_time) &&
-        hour * 60 < toMinutes(r.end_time)
-    )
-
-  const hours = Array.from({ length: 24 }, (_, h) => h).filter((h) =>
-    courts.some((c) => courtCoversHour(c.id, h))
-  )
+  const coversHour = (courtId: string, hour: number) =>
+    courtCoversHour(pricingRules, courtId, dayOfWeek, hour)
+  const hours = tariffHours(pricingRules, courts.map((c) => c.id), dayOfWeek)
 
   useEffect(() => {
     const fetchBookings = async () => {
@@ -187,7 +173,7 @@ export function AvailabilityGrid({ venueId, courts, pricingRules }: Availability
 
                     return (
                       <td key={hour} className="p-1 border-r border-border/50 last:border-0">
-                        {!courtCoversHour(court.id, hour) ? (
+                        {!coversHour(court.id, hour) ? (
                           <span aria-label="Sin tarifa para este horario" className="h-10 w-full bg-muted/30 rounded flex items-center justify-center text-muted-foreground/40 text-xs">
                             —
                           </span>

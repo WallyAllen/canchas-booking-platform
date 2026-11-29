@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 
 const sidebarItems = [
-  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Resumen", href: "/dashboard", icon: LayoutDashboard },
   { name: "Mis Canchas", href: "/dashboard/courts", icon: MapPin },
   { name: "Reservas", href: "/dashboard/bookings", icon: CalendarDays },
   { name: "Calendario", href: "/dashboard/schedule", icon: Calendar },
