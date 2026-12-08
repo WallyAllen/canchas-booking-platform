@@ -56,6 +56,8 @@ export async function cancelBooking(bookingId: string, reason?: string) {
         .eq("id", bookingId)
 
   if (updateError) throw new Error("Error al cancelar la reserva")
+  const { dispatchSlotReleaseEmails } = await import('@/lib/notifications/outbox')
+  dispatchSlotReleaseEmails(booking.court_id)
 
   // 3b. Si corresponde devolución y el pago se procesó por Mercado Pago OAuth
   // del complejo, disparamos el reembolso automático en su cuenta de MP.
@@ -132,6 +134,8 @@ export async function rescheduleBooking(bookingId: string, newDate: string, newT
     .eq("id", bookingId).eq("user_id", user.id).eq("status",booking.status).eq("booking_date",booking.booking_date).eq("start_time",booking.start_time).select("id").maybeSingle()
 
   if (!moved || updateError) throw new Error("Error al reprogramar la reserva")
+  const { dispatchSlotReleaseEmails } = await import('@/lib/notifications/outbox')
+  dispatchSlotReleaseEmails(booking.court_id)
 
   return { success: true }
 }

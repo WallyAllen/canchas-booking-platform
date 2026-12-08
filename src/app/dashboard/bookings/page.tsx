@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { BookingsClient } from "@/components/dashboard/bookings/bookings-client"
+import { hoursUntilBooking, todayArgentina } from "@/lib/utils/dates"
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export default async function VenueBookingsPage() {
     .select("*, courts(id, name)")
     .eq("owner_id", user.id)
 
-  const venues = venuesData as unknown as Array<{ courts: Array<{ id: string; name: string }> }>
+  const venues = venuesData as unknown as Array<{ id: string; courts: Array<{ id: string; name: string }> }>
   const venue = venues?.[0]
   if (!venue) redirect("/dashboard")
 
@@ -39,6 +40,8 @@ export default async function VenueBookingsPage() {
   const contactsByBooking = new Map((contactsData || []).map((c) => [c.booking_id, c]))
   const bookings = bookingsRaw.map((b) => ({
     ...b,
+    canRecordAbsence: ['confirmed', 'completed'].includes(b.status) && hoursUntilBooking(b.booking_date, b.start_time) <= 0,
+    canCollect: ['confirmed', 'completed', 'no_show'].includes(b.status) && b.booking_date <= todayArgentina(),
     profiles: contactsByBooking.get(b.id)
       ? { full_name: contactsByBooking.get(b.id)!.full_name, phone: contactsByBooking.get(b.id)!.phone }
       : null,
@@ -53,7 +56,7 @@ export default async function VenueBookingsPage() {
         </div>
       </div>
 
-      <BookingsClient initialBookings={bookings} />
+      <BookingsClient initialBookings={bookings} venueId={venue.id} />
     </div>
   )
 }

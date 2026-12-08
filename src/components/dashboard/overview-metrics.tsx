@@ -8,15 +8,22 @@ interface OverviewMetricsProps {
   depositThisMonth: number
   /** Saldo a cobrar en el lugar por los turnos confirmados de hoy, en pesos. */
   balanceToday: number
+  collectedToday: number
   activeCourts: number
 }
 
 const pesos = (amount: number) => `$${amount.toLocaleString('es-AR')}`
 
 /** Fila de tarjetas del resumen del panel. */
-export function OverviewMetrics({ todayCount, totalCount, depositThisMonth, balanceToday, activeCourts }: OverviewMetricsProps) {
+export function OverviewMetrics({ todayCount, totalCount, depositThisMonth, balanceToday, collectedToday, activeCourts }: OverviewMetricsProps) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <MetricCard
+        title="Saldos cobrados hoy"
+        value={pesos(collectedToday)}
+        icon={Banknote}
+        description="Cobros de turnos registrados en caja"
+      />
       <MetricCard
         title="Reservas de Hoy"
         value={todayCount.toString()}

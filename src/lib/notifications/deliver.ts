@@ -3,7 +3,9 @@ import {
   sendBookingReminder,
   sendBookingCancellation,
   sendWelcomeEmail,
-  sendAnnouncementEmail
+  sendAnnouncementEmail,
+  sendSlotReleaseEmail,
+  type SlotReleaseEmail,
 } from './email'
 import type { Booking, Profile, Venue } from '@/types/domain'
 
@@ -13,6 +15,7 @@ export type NotificationEvent =
   | 'booking_cancelled'
   | 'welcome'
   | 'announcement'
+  | 'slot_released'
 
 export interface NotificationPayload {
   user?: Profile & { email?: string | null; phone?: string | null }
@@ -22,6 +25,7 @@ export interface NotificationPayload {
   /** Solo para 'announcement': asunto y cuerpo del aviso masivo (3.7). */
   subject?: string
   message?: string
+  slotRelease?: SlotReleaseEmail
 }
 
 /**
@@ -33,7 +37,7 @@ export interface NotificationPayload {
  * para que el outbox lo registre y agende otro intento; quien no quiera que un
  * fallo de notificación lo afecte, que use `notify()`.
  */
-export async function deliver(event: NotificationEvent, data: NotificationPayload) {
+export async function deliver(event: NotificationEvent, data: NotificationPayload, outboxId?: string) {
   switch (event) {
     case 'welcome':
       if (!data.user) throw new Error('welcome sin user')
@@ -58,6 +62,11 @@ export async function deliver(event: NotificationEvent, data: NotificationPayloa
     case 'announcement':
       if (!data.user || !data.subject || !data.message) throw new Error('announcement incompleto')
       await sendAnnouncementEmail(data.user, data.subject, data.message)
+      return
+
+    case 'slot_released':
+      if (!data.slotRelease) throw new Error('slot_released incompleto')
+      await sendSlotReleaseEmail(data.slotRelease, outboxId)
       return
   }
 }

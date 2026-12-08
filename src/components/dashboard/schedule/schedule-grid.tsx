@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { formatBookingDate } from '@/lib/utils/dates'
 import { clockRange, type ScheduleSlot } from '@/lib/booking/schedule'
 import { bookingStatusLabel } from '@/lib/booking/statusLabels'
@@ -26,12 +27,16 @@ interface GridBooking {
 
 function CourtDay({
   date,
+  today,
+  venueId,
   court,
   slots,
   bookings,
   fixedTurns,
 }: {
   date: string
+  today: string
+  venueId: string
   court: Court
   slots: ScheduleSlot[]
   bookings: GridBooking[]
@@ -61,23 +66,30 @@ function CourtDay({
         )}
       </div>
       {bookings.map((b) => (
-        <p key={b.id} className="rounded border-l-2 border-primary bg-muted/40 px-2 py-1 text-xs">
-          <strong>{clockRange(b.start_time, b.end_time)}</strong> {b.name} · {bookingStatusLabel(b.status)}
-          {b.payment_status === 'paid' ? ' · Pagado' : ''}
-        </p>
+        <div key={b.id} className="rounded border-l-2 border-primary bg-muted/40 px-2 py-1 text-xs">
+          <p><strong>{clockRange(b.start_time, b.end_time)}</strong> {b.name} · {bookingStatusLabel(b.status)}</p>
+          {date <= today && ['confirmed', 'completed', 'no_show'].some((status) => status === b.status) && (
+            <Link className="inline-block py-1 text-primary underline" href={`/dashboard/caja?venue=${venueId}&date=${date}&turn=${b.id}#${b.id}`}>Ver saldo en caja</Link>
+          )}
+        </div>
       ))}
-      {fixedTurns.map((turn) => <FixedTurnOccurrence key={turn.id} turn={turn} date={date} />)}
+      {fixedTurns.map((turn) => <FixedTurnOccurrence key={turn.id} turn={turn} date={date}
+        cashHref={date <= today ? `/dashboard/caja?venue=${venueId}&date=${date}&turn=${turn.id}#${turn.id}` : undefined} />)}
     </div>
   )
 }
 export function ScheduleGrid({
   dates,
+  today,
+  venueId,
   courts,
   slots,
   bookings,
   fixedTurns,
 }: {
   dates: string[]
+  today: string
+  venueId: string
   courts: Court[]
   slots: ScheduleSlot[]
   bookings: GridBooking[]
@@ -111,6 +123,8 @@ export function ScheduleGrid({
                 <td key={date} className="border-l p-2">
                   <CourtDay
                     date={date}
+                    today={today}
+                    venueId={venueId}
                     court={c}
                     slots={slots.filter((s) => s.slot_date === date && s.court_id === c.id)}
                     bookings={bookings.filter((b) => b.booking_date === date && b.court_id === c.id)}

@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { toMinutes } from '@/lib/utils/scheduleHours'
+import { dispatchSlotReleaseEmails } from '@/lib/notifications/outbox'
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const timestamp = z.string().regex(/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/)
@@ -106,9 +107,10 @@ export async function removeCourtBlock(data: FormData) {
     .delete()
     .eq('id', String(data.get('block')))
     .is('booking_id', null)
-    .select('id')
+    .select('court_id')
     .maybeSingle()
   if (error || !removed) return { error: 'El bloqueo ya no está disponible.' }
+  dispatchSlotReleaseEmails(removed.court_id)
   refreshSchedule()
   return {}
 }

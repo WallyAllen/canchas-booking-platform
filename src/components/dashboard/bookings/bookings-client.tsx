@@ -17,6 +17,9 @@ export interface Booking {
   total_price: number
   status: string
   payment_status: string
+  manual_client_name?: string | null
+  canRecordAbsence: boolean
+  canCollect: boolean
   courts?: { name: string }
   // Sale de `venue_booking_contacts` (038), no de `profiles`: esa vista ya
   // proyecta solo full_name y phone — la cláusula 4.1 no cede el correo al
@@ -25,12 +28,12 @@ export interface Booking {
   profiles?: { full_name: string | null; phone: string | null } | null
 }
 
-interface BookingsClientProps {initialBookings: Booking[]}
+interface BookingsClientProps {initialBookings: Booking[]; venueId: string}
 
 type SortKey = 'booking_date' | 'courts.name' | 'profiles.full_name' | 'status' | 'total_price'
 type SortDirection = 'asc' | 'desc'
 
-export function BookingsClient({ initialBookings }: BookingsClientProps) {
+export function BookingsClient({ initialBookings, venueId }: BookingsClientProps) {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection }>({
     key: 'booking_date',
     direction: 'desc'
@@ -104,7 +107,7 @@ export function BookingsClient({ initialBookings }: BookingsClientProps) {
                         {booking.courts?.name}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="font-medium">{booking.profiles?.full_name || 'Sin Nombre'}</div>
+                        <div className="font-medium">{booking.manual_client_name || booking.profiles?.full_name || 'Sin Nombre'}</div>
                         <div className="text-xs text-muted-foreground">{booking.profiles?.phone || 'Sin teléfono'}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -123,7 +126,9 @@ export function BookingsClient({ initialBookings }: BookingsClientProps) {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-muted-foreground">
-                        <BookingActions bookingId={booking.id} status={booking.status} paymentStatus={booking.payment_status} />
+                        <BookingActions bookingId={booking.id} date={booking.booking_date} status={booking.status}
+                          paymentStatus={booking.payment_status} venueId={venueId}
+                          canRecordAbsence={booking.canRecordAbsence} canCollect={booking.canCollect} />
                       </td>
                     </tr>
                   )) : (

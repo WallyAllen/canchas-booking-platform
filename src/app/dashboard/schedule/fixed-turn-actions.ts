@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { isIsoDate } from '@/lib/utils/dates'
+import { dispatchSlotReleaseEmails } from '@/lib/notifications/outbox'
 
 const date = z.string().refine(isIsoDate)
 const createFields = z.object({
@@ -54,6 +55,7 @@ export async function changeFixedTurn(data: FormData) {
   const parsed = changeFields.safeParse(Object.fromEntries(data))
   if (!parsed.success) return { error: 'Revisá el turno y la fecha.' }
   const db = await createClient()
+  const { data: series } = await db.from('fixed_court_turns').select('court_id').eq('id', parsed.data.turn).maybeSingle()
   const { error } = await db.rpc('change_fixed_court_turn', {
     p_turn: parsed.data.turn,
     p_skip: parsed.data.skip,
@@ -64,6 +66,7 @@ export async function changeFixedTurn(data: FormData) {
     console.error('changeFixedTurn', error.code)
     return { error: 'No se pudo cambiar el turno fijo. Volvé a intentar.' }
   }
+  if (series?.court_id) dispatchSlotReleaseEmails(series.court_id)
   refreshFixedTurns()
   return {}
 }

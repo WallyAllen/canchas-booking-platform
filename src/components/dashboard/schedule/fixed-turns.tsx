@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { changeFixedTurn, createFixedTurn } from '@/app/dashboard/schedule/fixed-turn-actions'
 import { formatPrice } from '@/lib/utils/currency'
 import { formatBookingDate, hoursUntilBooking, todayArgentina } from '@/lib/utils/dates'
@@ -89,13 +90,14 @@ export function FixedTurns({
   )
 }
 
-export function FixedTurnOccurrence({ turn, date }: { turn: FixedTurn; date: string }) {
+export function FixedTurnOccurrence({ turn, date, cashHref }: { turn: FixedTurn; date: string; cashHref?: string }) {
   const upcoming = !turn.cancelled_at && hoursUntilBooking(date, turn.start_time) > 0
   return (
     <div className="rounded border-l-2 border-primary bg-muted/40 px-2 py-1 text-xs">
       <p>
         <strong>{turn.start_time.slice(0, 5)}</strong> · {turn.duration_minutes} min · {turn.client_name} · Fijo
       </p>
+      {cashHref && <Link className="inline-block py-1 text-primary underline" href={cashHref}>Ver saldo en caja</Link>}
       {upcoming && (
         <ScheduleForm action={changeFixedTurn} label="Saltear esta fecha">
           <input type="hidden" name="turn" value={turn.id} />

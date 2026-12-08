@@ -1,5 +1,6 @@
 import { Resend } from 'resend'
 import { Booking, Profile, Venue } from '@/types/domain'
+import { formatBookingDate, hoursUntilBooking } from '@/lib/utils/dates'
 import {
   bookingConfirmationTemplate,
   reminderTemplate,
@@ -26,8 +27,11 @@ const resend = new Resend(process.env.RESEND_API_KEY || 're_dummy_key')
  * propaga, la fila se marca 'sent' y el reintento nunca ocurre. El mecanismo de
  * reintentos entero depende de que este error salga a la superficie.
  */
-async function enviar(payload: Parameters<typeof resend.emails.send>[0]) {
-  const { error } = await resend.emails.send(payload)
+async function enviar(
+  payload: Parameters<typeof resend.emails.send>[0],
+  options?: Parameters<typeof resend.emails.send>[1],
+) {
+  const { error } = await resend.emails.send(payload, options)
   if (error) {
     throw new Error(`Resend rechazó el envío: ${error.message ?? JSON.stringify(error)}`)
   }
@@ -96,6 +100,30 @@ export async function sendAnnouncementEmail(user: Profile, subject: string, mess
     subject,
     html: announcementTemplate(user, subject, message)
   })
+}
+
+export interface SlotReleaseEmail {
+  email: string
+  venue: string
+  court: string
+  courtId: string
+  date: string
+  time: string
+}
+
+export async function sendSlotReleaseEmail(slot: SlotReleaseEmail, outboxId?: string) {
+  if (hoursUntilBooking(slot.date, slot.time) <= 0) return
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || (productionHost ? `https://${productionHost}` : 'http://localhost:3000')
+  const url = new URL(`/booking/${slot.courtId}`, baseUrl)
+  url.searchParams.set('date', slot.date)
+  url.searchParams.set('time', slot.time)
+  await enviar({
+    from: FROM_EMAIL,
+    to: slot.email,
+    subject: 'Se liberó un turno que estabas esperando',
+    text: `${slot.venue} · ${slot.court}\n${formatBookingDate(slot.date)} a las ${slot.time.slice(0, 5)}\n\nConsultá la disponibilidad y reservá en ${url.toString()}`,
+  }, outboxId ? { idempotencyKey: `slot-released/${outboxId}` } : undefined)
 }
 
 export async function sendArrepentimientoAck(email: string, trackingCode: string) {

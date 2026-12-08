@@ -115,6 +115,8 @@ export default async function SchedulePage({
         <FixedTurns courts={venue.courts} turns={fixedTurns.data ?? []} date={date} />
         <RainRefunds bookings={refunds.data ?? []} courts={venue.courts} />
         <ScheduleGrid
+          venueId={venue.id}
+          today={today}
           dates={dates}
           courts={venue.courts}
           slots={schedule.data ?? []}

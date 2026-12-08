@@ -4,6 +4,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { avisarPorChat, mensajeReservaConfirmada, mensajeTransferenciaRechazada } from "@/lib/notifications/in-app"
+import { dispatchSlotReleaseEmails } from "@/lib/notifications/outbox"
+import { hoursUntilBooking } from "@/lib/utils/dates"
 
 async function assertOwnsBooking(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -11,7 +13,7 @@ async function assertOwnsBooking(
   userId: string
 ) {
   const { data: booking } = await supabase.from("bookings")
-    .select("court_id, courts!inner(venues!inner(owner_id))")
+    .select("status, booking_date, start_time, court_id, courts!inner(venues!inner(owner_id))")
     .eq("id", bookingId)
     .single()
 
@@ -19,6 +21,7 @@ async function assertOwnsBooking(
   if (!booking || ownerId !== userId) {
     throw new Error("No autorizado")
   }
+  return booking
 }
 
 export async function updateBookingStatus(bookingId: string, status: 'confirmed' | 'cancelled' | 'completed' | 'no_show') {
@@ -26,37 +29,30 @@ export async function updateBookingStatus(bookingId: string, status: 'confirmed'
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("No autenticado")
 
-  await assertOwnsBooking(supabase, bookingId, user.id)
+  const booking = await assertOwnsBooking(supabase, bookingId, user.id)
+  if (status === 'no_show' && (
+    !['confirmed', 'completed'].some((value) => value === booking.status) ||
+    hoursUntilBooking(booking.booking_date, booking.start_time) > 0
+  )) throw new Error("La reserva debe haber empezado para registrar una falta.")
 
-  const { error } = await supabase.from("bookings")
+  const { data, error } = await supabase.from("bookings")
     .update({ status: status })
     .eq("id", bookingId)
+    .eq("status", booking.status)
+    .select("id")
+    .maybeSingle()
 
   if (error) {
     throw new Error(error.message)
   }
+  if (!data) throw new Error("La reserva cambió. Actualizá la página.")
+  if (status === 'cancelled') dispatchSlotReleaseEmails(booking.court_id)
 
   revalidatePath("/dashboard/bookings")
   revalidatePath("/dashboard/schedule")
-}
-
-export async function updatePaymentStatus(bookingId: string, paymentStatus: 'pending' | 'paid' | 'refunded') {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error("No autenticado")
-
-  await assertOwnsBooking(supabase, bookingId, user.id)
-
-  const { error } = await supabase.from("bookings")
-    .update({ payment_status: paymentStatus })
-    .eq("id", bookingId)
-
-  if (error) {
-    throw new Error(error.message)
-  }
-
-  revalidatePath("/dashboard/bookings")
-  revalidatePath("/dashboard/schedule")
+  revalidatePath("/dashboard/clientes")
+  revalidatePath("/dashboard/caja")
+  revalidatePath("/dashboard/estadisticas")
 }
 
 /**
@@ -76,6 +72,8 @@ export async function confirmTransferPayment(bookingId: string) {
   const { data: booking, error } = await supabase.from("bookings")
     .update({ payment_status: 'paid', status: 'confirmed' })
     .eq("id", bookingId)
+    .eq("payment_status", "awaiting_verification")
+    .neq("status", "cancelled")
     .select('user_id, booking_date, start_time, courts(venues(id, name, owner_id))')
     .single()
 
@@ -98,6 +96,8 @@ export async function confirmTransferPayment(bookingId: string) {
 
   revalidatePath("/dashboard/bookings")
   revalidatePath("/dashboard/schedule")
+  revalidatePath("/dashboard/caja")
+  revalidatePath("/dashboard")
   revalidatePath("/bookings")
 }
 
@@ -110,11 +110,13 @@ export async function rejectTransferPayment(bookingId: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("No autenticado")
 
-  await assertOwnsBooking(supabase, bookingId, user.id)
+  const ownedBooking = await assertOwnsBooking(supabase, bookingId, user.id)
 
   const { data: booking, error } = await supabase.from("bookings")
     .update({ status: 'cancelled', payment_status: 'pending', cancelled_at: new Date().toISOString() })
     .eq("id", bookingId)
+    .eq("payment_status", "awaiting_verification")
+    .neq("status", "cancelled")
     .select('user_id, booking_date, start_time, courts(venues(id, name, owner_id))')
     .single()
 
@@ -125,6 +127,7 @@ export async function rejectTransferPayment(bookingId: string) {
   // Un rechazo sin aviso es peor que una confirmación sin aviso: el usuario cree
   // que tiene el turno y se entera el día del partido.
   if (booking) {
+    dispatchSlotReleaseEmails(ownedBooking.court_id)
     await avisarPorChat(booking, mensajeTransferenciaRechazada(booking))
   }
 

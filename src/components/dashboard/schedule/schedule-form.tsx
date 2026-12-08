@@ -6,10 +6,12 @@ export function ScheduleForm({
   action,
   label,
   children,
+  resetOnSuccess = false,
 }: {
   action: (data: FormData) => Promise<{ error?: string }>
   label: string
   children: ReactNode
+  resetOnSuccess?: boolean
 }) {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -18,10 +20,12 @@ export function ScheduleForm({
       className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault()
-        const data = new FormData(e.currentTarget)
+        const form = e.currentTarget
+        const data = new FormData(form)
         setPending(true)
         try {
           const result = await action(data)
+          if (!result.error && resetOnSuccess) form.reset()
           setMessage(result.error ?? 'Guardado.')
         } catch (error) {
           console.error('Error al guardar la grilla', error)

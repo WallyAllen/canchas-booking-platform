@@ -3,18 +3,23 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { clockRange, futureSlot } from '@/lib/booking/schedule'
-import { addDays, formatBookingDate, todayArgentina } from '@/lib/utils/dates'
+import { addDays, formatBookingDate, isIsoDate, todayArgentina } from '@/lib/utils/dates'
 import { Button } from '@/components/ui/button'
 import { useScheduleSlots } from '@/hooks/useScheduleSlots'
 import type { CourtItem } from './court-list'
+import { WaitForSlot } from './wait-for-slot'
 
-export function AvailabilityGrid({ venueId, courts }: { venueId: string; courts: CourtItem[] }) {
-  const [date, setDate] = useState(todayArgentina)
+export function AvailabilityGrid({ venueId, courts, initialDate }: { venueId: string; courts: CourtItem[]; initialDate?: string }) {
+  const today = todayArgentina()
+  const [date, setDate] = useState(() => isIsoDate(initialDate) && initialDate >= today && initialDate <= addDays(today, 90) ? initialDate : today)
   const { slots, loading, error } = useScheduleSlots(venueId, date)
   const priced = slots.filter((s) => s.priced)
   return (
     <section id="availability-grid" aria-label="Disponibilidad" className="scroll-mt-24 space-y-4">
-      <h3 className="text-xl font-bold">Disponibilidad</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xl font-bold">Disponibilidad</h3>
+        <Link className="py-2 text-sm text-primary underline" href="/bookings#slot-alerts">Mis avisos de turnos</Link>
+      </div>
       <div className="flex items-center justify-between gap-2 rounded-lg bg-muted p-2">
         <Button
           variant="ghost"
@@ -63,6 +68,9 @@ export function AvailabilityGrid({ venueId, courts }: { venueId: string; courts:
                             >
                               {range}
                             </Link>
+                          ) : !past && date <= addDays(today, 90) ? (
+                            <WaitForSlot key={`${date}-${s.start_time}`} court={court.id} date={date}
+                              time={s.start_time} label={`${range} · Ocupado`} venue={venueId} />
                           ) : (
                             <span
                               key={s.start_time}

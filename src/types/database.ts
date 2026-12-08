@@ -9,6 +9,206 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      slot_waitlist: {
+        Row: {
+          court_id: string
+          id: string
+          notified_at: string | null
+          slot_date: string
+          start_time: string
+          user_id: string
+        }
+        Insert: {
+          court_id: string
+          id?: string
+          notified_at?: string | null
+          slot_date: string
+          start_time: string
+          user_id: string
+        }
+        Update: Partial<Database['public']['Tables']['slot_waitlist']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "slot_waitlist_court_id_fkey"
+            columns: ["court_id"]
+            isOneToOne: false
+            referencedRelation: "courts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_cash_closings: {
+        Row: {
+          cash_date: string
+          closed_at: string
+          closed_by: string
+          counted: NonNullable<Json>
+          expected: NonNullable<Json>
+          venue_id: string
+        }
+        Insert: {
+          cash_date: string
+          closed_at?: string
+          closed_by?: string
+          counted: NonNullable<Json>
+          expected: NonNullable<Json>
+          venue_id: string
+        }
+        Update: Partial<Database['public']['Tables']['venue_cash_closings']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "venue_cash_closings_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_cash_entries: {
+        Row: {
+          amount: number
+          booking_id: string | null
+          cash_date: string
+          created_at: string
+          created_by: string | null
+          description: string
+          fixed_turn_id: string | null
+          id: string
+          kind: string
+          method: string | null
+          occurrence_date: string | null
+          reverses: string | null
+          venue_id: string
+        }
+        Insert: {
+          amount: number
+          booking_id?: string | null
+          cash_date: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          fixed_turn_id?: string | null
+          id?: string
+          kind: string
+          method?: string | null
+          occurrence_date?: string | null
+          reverses?: string | null
+          venue_id: string
+        }
+        Update: Partial<Database['public']['Tables']['venue_cash_entries']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "venue_cash_entries_reverses_fkey"
+            columns: ["reverses"]
+            isOneToOne: true
+            referencedRelation: "venue_cash_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_cash_entries_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_clients: {
+        Row: {
+          id: string
+          name: string | null
+          notes: string
+          phone: string | null
+          player_id: string | null
+          venue_id: string
+        }
+        Insert: {
+          id?: string
+          name?: string | null
+          notes?: string
+          phone?: string | null
+          player_id?: string | null
+          venue_id: string
+        }
+        Update: Partial<Database['public']['Tables']['venue_clients']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "venue_clients_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_client_turns: {
+        Row: {
+          booking_id: string | null
+          client_id: string
+          fixed_turn_id: string | null
+        }
+        Insert: {
+          booking_id?: string | null
+          client_id: string
+          fixed_turn_id?: string | null
+        }
+        Update: Partial<Database['public']['Tables']['venue_client_turns']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "venue_client_turns_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_client_turns_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "venue_booking_contacts"
+            referencedColumns: ["booking_id"]
+          },
+          {
+            foreignKeyName: "venue_client_turns_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "venue_clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_client_turns_fixed_turn_id_fkey"
+            columns: ["fixed_turn_id"]
+            isOneToOne: true
+            referencedRelation: "fixed_court_turns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_live_events: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          venue_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          venue_id: string
+        }
+        Update: Partial<Database['public']['Tables']['venue_live_events']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: "venue_live_events_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fixed_court_turns: {
         Row: {
           cancelled_at: string | null
@@ -708,7 +908,7 @@ export interface Database {
       notification_outbox: {
         Row: {
           id: string
-          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement'
+          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement' | 'slot_released'
           payload: Json
           status: 'pending' | 'sent' | 'failed'
           attempts: number
@@ -719,7 +919,7 @@ export interface Database {
         }
         Insert: {
           id?: string
-          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement'
+          event: 'booking_confirmed' | 'booking_reminder' | 'booking_cancelled' | 'welcome' | 'announcement' | 'slot_released'
           payload: Json
           status?: 'pending' | 'sent' | 'failed'
           attempts?: number
@@ -963,6 +1163,125 @@ export interface Database {
       }
     }
     Functions: {
+      venue_player_contacts: {
+        Args: { p_venue: string; p_query?: string; p_player?: string }
+        Returns: { player_id: string; full_name: string | null; phone: string | null }[]
+      }
+      cash_activity_totals: {
+        Args: { p_venue: string; p_from: string; p_to: string }
+        Returns: { kind: string; method: string; amount: number }[]
+      }
+      cash_pending_refunds: {
+        Args: { p_venue: string }
+        Returns: { booking_id: string; booking_date: string; start_time: string; deposit: number }[]
+      }
+      assign_venue_client: {
+        Args: {
+          p_booking?: string
+          p_client: string
+          p_fixed?: string
+        }
+        Returns: undefined
+      }
+      cash_turns: {
+        Args: {
+          p_day: string
+          p_venue: string
+        }
+        Returns: {
+          balance: number
+          booking_id: string | null
+          client_name: string
+          court_id: string
+          fixed_turn_id: string | null
+          marked_debt: boolean
+          occurrence_date: string
+          start_time: string
+          status: string
+        }[]
+      }
+      close_venue_cash: {
+        Args: {
+          p_counted: Json
+          p_day: string
+          p_venue: string
+        }
+        Returns: undefined
+      }
+      join_slot_waitlist: {
+        Args: {
+          p_court: string
+          p_day: string
+          p_time: string
+        }
+        Returns: undefined
+      }
+      save_venue_client: {
+        Args: {
+          p_client?: string
+          p_name?: string
+          p_notes: string
+          p_phone?: string
+          p_player?: string
+          p_venue: string
+        }
+        Returns: undefined
+      }
+      venue_activity_totals: {
+        Args: {
+          p_from: string
+          p_to: string
+          p_venue: string
+        }
+        Returns: {
+          cancelled: number
+          client: string | null
+          visits: number
+        }[]
+      }
+      venue_client_history: {
+        Args: {
+          p_client?: string
+          p_player?: string
+          p_venue: string
+        }
+        Returns: {
+          balance: number
+          court_name: string
+          start_time: string
+          status: string
+          turn_date: string
+        }[]
+      }
+      venue_daily_stats: {
+        Args: {
+          p_from: string
+          p_to: string
+          p_venue: string
+        }
+        Returns: {
+          court_id: string
+          hour_start: number
+          occupied: number
+          slots: number
+        }[]
+      }
+      write_venue_cash: {
+        Args: {
+          p_amount?: number
+          p_booking?: string
+          p_day: string
+          p_description?: string
+          p_fixed?: string
+          p_kind: string
+          p_method?: string
+          p_occurrence?: string
+          p_request?: string
+          p_reverses?: string
+          p_venue: string
+        }
+        Returns: undefined
+      }
       create_fixed_court_turn: {
         Args: {
           p_court: string

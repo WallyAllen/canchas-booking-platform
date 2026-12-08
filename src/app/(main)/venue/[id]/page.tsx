@@ -125,7 +125,10 @@ export async function generateMetadata(
   }
 }
 
-export default async function VenuePage({ params }: { params: { id: string } }) {
+export default async function VenuePage({ params, searchParams }: {
+  params: { id: string }
+  searchParams: { date?: string }
+}) {
   const data = await getVenueData(params.id)
   
   if (!data) notFound()
@@ -230,7 +233,7 @@ export default async function VenuePage({ params }: { params: { id: string } }) 
                 Cargando disponibilidad...
               </div>
             }>
-              <AvailabilityGrid venueId={venue.id} courts={courts} />
+              <AvailabilityGrid venueId={venue.id} courts={courts} initialDate={searchParams.date} />
             </Suspense>
           </section>
 

@@ -10,7 +10,10 @@ import {
   Calendar, 
   Star, 
   Settings,
-  MessageCircle
+  MessageCircle,
+  Wallet,
+  Users,
+  BarChart3,
 } from "lucide-react"
 
 const sidebarItems = [
@@ -18,6 +21,9 @@ const sidebarItems = [
   { name: "Mis Canchas", href: "/dashboard/courts", icon: MapPin },
   { name: "Reservas", href: "/dashboard/bookings", icon: CalendarDays },
   { name: "Calendario", href: "/dashboard/schedule", icon: Calendar },
+  { name: "Caja", href: "/dashboard/caja", icon: Wallet },
+  { name: "Clientes", href: "/dashboard/clientes", icon: Users },
+  { name: "Estadísticas", href: "/dashboard/estadisticas", icon: BarChart3 },
   { name: "Mensajes", href: "/dashboard/inbox", icon: MessageCircle },
   { name: "Reseñas", href: "/dashboard/reviews", icon: Star },
   { name: "Perfil del Predio", href: "/dashboard/venue", icon: Settings },
@@ -35,12 +41,13 @@ export function Sidebar() {
       {sidebarItems.map((item) => {
         const Icon = item.icon
         // Para rutas hijas como /dashboard/courts/new
-        const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`)
+        const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname?.startsWith(`${item.href}/`))
         
         return (
           <Link
             key={item.href}
             href={item.href}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary",
               isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"

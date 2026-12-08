@@ -11,6 +11,7 @@ import { Calendar, Clock, MapPin, Search } from "lucide-react"
 import Link from "next/link"
 import { CancelDialog } from "@/components/booking/cancel-dialog"
 import { RescheduleDialog } from "@/components/booking/reschedule-dialog"
+import { SlotAlerts } from "@/components/booking/slot-alerts"
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,7 @@ export default async function BookingsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   
-  if (!user) redirect("/login?returnUrl=/bookings")
+  if (!user) redirect("/login?next=/bookings")
 
   const { data: bookingsDataRaw } = await supabase
     .from("bookings")
@@ -185,6 +186,7 @@ export default async function BookingsPage() {
         <p className="text-muted-foreground mt-2">Gestiona tus partidos y revisa tu historial.</p>
       </div>
 
+      <SlotAlerts userId={user.id} />
       <Tabs defaultValue="upcoming" className="w-full">
         <TabsList className="mb-8 w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
           <TabsTrigger value="upcoming">Próximas ({upcoming.length})</TabsTrigger>

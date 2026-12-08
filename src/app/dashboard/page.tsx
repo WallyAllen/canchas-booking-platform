@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { balanceDueOn, depositCollectedInMonth } from "@/lib/booking/panelMetrics"
 import { bookingStatusLabel } from "@/lib/booking/statusLabels"
 import { todayArgentina } from "@/lib/utils/dates"
 import { OverviewMetrics } from "@/components/dashboard/overview-metrics"
@@ -54,11 +53,16 @@ export default async function DashboardOverview() {
   // B5: "hoy" en hora argentina; toISOString() daba el día siguiente desde las 21 h.
   const today = todayArgentina()
   const todayBookings = bookings.filter((b: import("@/types/domain").Booking) => b.booking_date === today && b.status !== 'cancelled')
-
-  // B6: antes "Ingresos estimados" sumaba el total histórico de todo lo
-  // confirmado o pagado, sin separar la seña cobrada del saldo en el lugar.
-  const depositThisMonth = depositCollectedInMonth(bookings, today.slice(0, 7))
-  const balanceToday = balanceDueOn(bookings, today)
+  const [turns, month, daily] = await Promise.all([
+    supabase.rpc('cash_turns', { p_venue: venue.id, p_day: today }),
+    supabase.rpc('cash_activity_totals', { p_venue: venue.id, p_from: today.slice(0, 7) + '-01', p_to: today }),
+    supabase.rpc('cash_activity_totals', { p_venue: venue.id, p_from: today, p_to: today }),
+  ])
+  for (const result of [turns, month, daily]) if (result.error) throw result.error
+  const depositThisMonth = (month.data ?? []).filter((row) => row.kind === 'deposit').reduce((sum, row) => sum + row.amount, 0)
+  const balanceToday = (turns.data ?? []).filter((row) => row.status !== 'no_show').reduce((sum, row) => sum + row.balance, 0)
+  const collectedToday = (daily.data ?? []).filter((row) => ['balance', 'balance_reversal'].includes(row.kind))
+    .reduce((sum, row) => sum + row.amount, 0)
 
   // Últimas 5 reservas
   const recentBookings = bookings.slice(0, 5)
@@ -75,6 +79,7 @@ export default async function DashboardOverview() {
         totalCount={bookings.length}
         depositThisMonth={depositThisMonth}
         balanceToday={balanceToday}
+        collectedToday={collectedToday}
         activeCourts={venue.courts?.filter((c: import("@/types/domain").Court) => c.is_active).length ?? 0}
       />
 
@@ -122,6 +127,7 @@ export default async function DashboardOverview() {
             <Button variant="outline" className="w-full justify-start" render={<Link href="/dashboard/schedule">🗓 Ver Calendario</Link>} />
             <Button variant="outline" className="w-full justify-start" render={<Link href="/dashboard/courts">🏟 Gestionar Canchas</Link>} />
             <Button variant="outline" className="w-full justify-start" render={<Link href="/dashboard/bookings">📋 Ver Todas las Reservas</Link>} />
+            <Button variant="outline" className="w-full justify-start" render={<Link href="/dashboard/caja">Abrir caja</Link>} />
             <Button variant="outline" className="w-full justify-start" render={<Link href="/dashboard/venue">⚙️ Configurar Perfil</Link>} />
           </CardContent>
         </Card>

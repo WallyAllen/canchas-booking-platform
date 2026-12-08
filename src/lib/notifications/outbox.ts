@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/server'
+import { waitUntil } from '@vercel/functions'
 import { deliver, type NotificationEvent, type NotificationPayload } from './deliver'
 
 /** Después de esto se deja de reintentar y queda para revisión manual. */
@@ -56,7 +57,7 @@ export async function intentarEnvio(
   const intentos = intentosPrevios + 1
 
   try {
-    await deliver(event, payload)
+    await deliver(event, payload, id)
     await supabase
       .from('notification_outbox')
       .update({ status: 'sent', attempts: intentos, sent_at: new Date().toISOString(), last_error: null })
@@ -82,4 +83,21 @@ export async function intentarEnvio(
       `${agotado ? ' — se abandona, requiere revisión manual' : ''}: ${mensaje}`
     )
   }
+}
+
+// The calendar trigger queues only the players who subscribed to this court.
+export function dispatchSlotReleaseEmails(courtId: string) {
+  waitUntil((async () => {
+    const { data, error } = await createAdminClient().from('notification_outbox')
+      .select('id,payload,attempts').eq('event', 'slot_released').eq('status', 'pending')
+      .eq('payload->slotRelease->>courtId', courtId).eq('attempts', 0)
+      .order('next_attempt_at').limit(25)
+    if (error) {
+      console.error('Avisos de turnos liberados', error.code)
+      return
+    }
+    for (const row of data ?? []) {
+      await intentarEnvio(row.id, 'slot_released', row.payload as NotificationPayload, row.attempts)
+    }
+  })().catch((error) => console.error('Avisos de turnos liberados', error)))
 }

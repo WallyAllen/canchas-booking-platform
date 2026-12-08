@@ -20,8 +20,9 @@ export default async function BookingPage({
   // 1. Check Auth
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    const returnUrl = encodeURIComponent(`/booking/${params.courtId}?date=${searchParams.date}&time=${searchParams.time}`)
-    redirect(`/login?returnUrl=${returnUrl}`)
+    const query = new URLSearchParams({ date: searchParams.date ?? '', time: searchParams.time ?? '' })
+    const next = encodeURIComponent(`/booking/${encodeURIComponent(params.courtId)}?${query.toString()}`)
+    redirect(`/login?next=${next}`)
   }
 
   const { date, time } = searchParams

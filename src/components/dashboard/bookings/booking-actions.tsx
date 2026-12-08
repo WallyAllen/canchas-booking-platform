@@ -1,17 +1,25 @@
 
 "use client"
 import { useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Check, X, CreditCard, Receipt, UserX } from "lucide-react"
 import {
   updateBookingStatus,
-  updatePaymentStatus,
   confirmTransferPayment,
   rejectTransferPayment,
 } from "@/app/dashboard/bookings/actions"
 
-export function BookingActions({ bookingId, status, paymentStatus }: { bookingId: string, status: string, paymentStatus: string }) {
+export function BookingActions({ bookingId, date, status, paymentStatus, venueId, canRecordAbsence, canCollect }: {
+  bookingId: string
+  date: string
+  status: string
+  paymentStatus: string
+  venueId: string
+  canRecordAbsence: boolean
+  canCollect: boolean
+}) {
   const [loading, setLoading] = useState(false)
 
   const runAction = async (action: () => Promise<void>) => {
@@ -29,17 +37,6 @@ export function BookingActions({ bookingId, status, paymentStatus }: { bookingId
     setLoading(true)
     try {
       await updateBookingStatus(bookingId, newStatus)
-    } catch (error: unknown) {
-      alert("Error: " + (error instanceof Error ? error.message : "Desconocido"))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handlePaymentChange = async (newStatus: Parameters<typeof updatePaymentStatus>[1]) => {
-    setLoading(true)
-    try {
-      await updatePaymentStatus(bookingId, newStatus)
     } catch (error: unknown) {
       alert("Error: " + (error instanceof Error ? error.message : "Desconocido"))
     } finally {
@@ -83,16 +80,16 @@ export function BookingActions({ bookingId, status, paymentStatus }: { bookingId
             Marcar Completada
           </DropdownMenuItem>
         )}
-        {status !== 'no_show' && status !== 'completed' && status !== 'cancelled' && (
+        {canRecordAbsence && (
           <DropdownMenuItem onClick={() => handleStatusChange('no_show')} className="text-amber-600">
             <UserX className="mr-2 h-4 w-4" />
             Marcar que no se presentó
           </DropdownMenuItem>
         )}
-        {paymentStatus !== 'paid' && status !== 'cancelled' && (
-          <DropdownMenuItem onClick={() => handlePaymentChange('paid')}>
+        {canCollect && (
+          <DropdownMenuItem render={<Link href={`/dashboard/caja?venue=${venueId}&date=${date}&turn=${bookingId}#${bookingId}`} />}>
             <CreditCard className="mr-2 h-4 w-4" />
-            Marcar como Pagado
+            Cobrar en caja
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
