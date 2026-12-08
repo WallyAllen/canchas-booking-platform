@@ -1,3 +1,4 @@
+import { futureSlot } from "@/lib/booking/schedule"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { calculateCancellationPolicy, canReschedule } from "@/lib/booking/policy"
 import { getVenueMpAccessToken } from "@/lib/mercadopago/oauth"
@@ -113,38 +114,24 @@ export async function rescheduleBooking(bookingId: string, newDate: string, newT
     throw new Error(policy.reason)
   }
 
-  // Verificar disponibilidad del nuevo slot
-  const { data: existingBookings } = await supabase.from("bookings")
-    .select("id")
-    .eq("court_id", booking.court_id)
-    .eq("booking_date", newDate)
-    .eq("start_time", newTime)
-    .neq("status", "cancelled")
-    .neq("id", bookingId) // excluímos la reserva actual
+  const {data: court} = await supabase.from("courts").select("venue_id").eq("id",booking.court_id).single()
+  if (!court) throw new Error("Cancha no disponible")
+  const {data: slots,error} = await supabase.rpc("get_schedule_slots",{p_venue_id:court.venue_id,p_date:newDate})
+  if (error) throw new Error("No se pudo verificar la disponibilidad")
+  const slot = slots?.find(s => s.court_id===booking.court_id && s.start_time.slice(0,5)===newTime && s.available && s.priced && futureSlot(s))
+  if (!slot) throw new Error("El nuevo horario no está disponible")
 
-  if (existingBookings && existingBookings.length > 0) {
-    throw new Error("El nuevo horario no está disponible")
-  }
-
-  // Actualizar la reserva.
-  //
-  // Con el cliente admin, no el normal: el trigger `protect_booking_fields`
-  // (017) rechaza explícitamente que un jugador cambie `booking_date` o
-  // `start_time` con su propio cliente ("Cannot reschedule directly. Use the
-  // rescheduleBooking action") — esa es justo la protección contra que alguien
-  // reprograme saltándose la ventana de 2hs o el chequeo de disponibilidad de
-  // arriba. Esta función ES esa acción, así que tiene que pasar por el cliente
-  // que el trigger sí deja pasar.
   const admin = createAdminClient()
-  const { error: updateError } = await admin.from("bookings")
+  const { data: moved,error: updateError } = await admin.from("bookings")
     .update({
       booking_date: newDate,
       start_time: newTime,
+      end_time: slot.end_time,
       is_rescheduled: true
     })
-    .eq("id", bookingId)
+    .eq("id", bookingId).eq("user_id", user.id).eq("status",booking.status).eq("booking_date",booking.booking_date).eq("start_time",booking.start_time).select("id").maybeSingle()
 
-  if (updateError) throw new Error("Error al reprogramar la reserva")
+  if (!moved || updateError) throw new Error("Error al reprogramar la reserva")
 
   return { success: true }
 }

@@ -27,6 +27,8 @@ interface BookingWizardProps {
     venueAddress?: string
     venueCity?: string
     date: string
+    range: string
+    duration: number
     time: string
     price: number
     isPromo: boolean
@@ -175,7 +177,7 @@ export function BookingWizard({ booking }: BookingWizardProps) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Clock className="h-5 w-5 text-primary shrink-0" />
-                  <p className="font-medium">{booking.time} hs <span className="text-muted-foreground font-normal">(1 hora)</span></p>
+                  <p className="font-medium">{booking.range} hs <span className="text-muted-foreground font-normal">({booking.duration} min)</span></p>
                 </div>
               </div>
               <div className="h-px bg-border/50 w-full" />

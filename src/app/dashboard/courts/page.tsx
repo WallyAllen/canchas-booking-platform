@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { MapPin } from "lucide-react"
+import { ScheduleForm } from "@/components/dashboard/schedule/schedule-form"
+import { saveCourtDuration } from "@/app/dashboard/schedule/settings-actions"
 import { CourtFormModal } from "@/components/dashboard/courts/court-form-modal"
 import { PricingModal } from "@/components/dashboard/courts/pricing-modal"
 import { OffersModal } from "@/components/dashboard/courts/offers-modal"
@@ -64,7 +66,12 @@ export default async function CourtsPage() {
                   <div className="font-medium">{court.is_covered ? "Sí" : "No"}</div>
 
                   <div className="text-muted-foreground">Turno base</div>
-                  <div className="font-medium">{court.slot_duration_minutes} min</div>
+                  <ScheduleForm action={saveCourtDuration} label="Guardar duración">
+                    <input type="hidden" name="court" value={court.id}/>
+                    <select name="duration" aria-label={`Duración de turno de ${court.name}`} defaultValue={court.slot_duration_minutes} className="rounded border bg-background p-2">
+                      {[60,90,120].map(n=><option key={n} value={n}>{n} min</option>)}
+                    </select>
+                  </ScheduleForm>
                 </div>
 
                 <div className="pt-4 border-t flex flex-col gap-2">

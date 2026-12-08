@@ -17,6 +17,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'owner-1' } } }) },
+    rpc: async () => ({ data: [], error: null }),
     from: (tabla: string) => {
       if (tabla === 'courts') {
         const q = { select: () => q, eq: () => q, single: async () => ({ data: state.court, error: null }) }

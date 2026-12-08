@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { clockRange } from "@/lib/booking/schedule"
 import { BookingWithDetails } from "@/types/domain"
 import { VenueImage } from "@/components/venue/venue-image"
 import { redirect } from "next/navigation"
@@ -120,9 +121,16 @@ export default async function BookingsPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-primary" />
-                  <span>{booking.start_time.substring(0, 5)} hs</span>
+                  <span>{clockRange(booking.start_time, booking.end_time)} hs</span>
                 </div>
               </div>
+              {booking.status === 'cancelled' && booking.cancelled_reason === 'venue_rain' && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  El complejo canceló el turno por lluvia. {booking.payment_status === 'refunded'
+                    ? 'La devolución de la seña quedó registrada.'
+                    : 'Si pagaste la seña, el complejo debe devolvértela completa.'}
+                </p>
+              )}
             </div>
             
             <div className="flex items-center justify-between mt-6 pt-4 border-t border-border/50">

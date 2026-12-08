@@ -2,20 +2,20 @@
 title: Grilla configurable
 tags: [elpotrero, funcionalidad, complejo, sensible]
 tipo: funcionalidad
-estado: propuesta
-actualizado: 2026-11-27
+estado: probada en local
+actualizado: 2026-12-08
 ---
 
 # Grilla configurable
 
 ## Qué hace
 
-Para el **complejo**. Que la grilla refleje cómo funciona su predio: a qué hora abre y cierra cada día, cuánto dura un turno en cada cancha y qué horarios están cerrados por lluvia, mantenimiento o torneo. Hoy el panel asume de 16 a 23 h con turnos de 1 hora, y la grilla pública calcula las horas desde las tarifas: **las dos no coinciden** (bug B1 de la [[Obsidian/04 Plan de trabajo/Hoja de ruta de producto|hoja de ruta]]).
+La grilla refleja cómo funciona el predio. El complejo define cuándo abre y cierra cada día, cuánto dura cada turno y qué horarios bloquea por lluvia, mantenimiento o torneo.
 
 Partes:
 
-1. **Horario por día de la semana**, editable en «Perfil del predio». La columna `venues.opening_hours` (JSONB) existe desde la `001` y nada la usa.
-2. **Duración por cancha** (60, 90 o 120 minutos) respetada en calendario, wizard, disponibilidad y restricción de doble reserva. `courts.slot_duration_minutes` existe y se edita, pero el resto del sistema la ignora.
+1. **Horario por día de la semana**, editable en «Perfil del Complejo». Se guarda en `venues.opening_hours`.
+2. **Duración por cancha** (60, 90 o 120 minutos), editable en «Mis Canchas» y aplicada al calendario, la disponibilidad y la reserva.
 3. **Bloqueos**: una cancha cerrada en un rango de fecha y hora, con motivo (lluvia, mantenimiento, torneo, evento privado). Lo bloqueado no se ofrece online.
 4. **Una sola fuente** de horas para el panel y la grilla pública.
 
@@ -30,7 +30,7 @@ Partes:
 
 ## Zonas sensibles
 
-- **Doble reserva.** Hoy la protección es un índice único sobre `(court_id, booking_date, start_time)` (`008`). Con duraciones variables hace falta una restricción `EXCLUDE USING gist` sobre cancha y rango horario, excluyendo canceladas. Es plata: una doble reserva es una devolución.
+- **Doble reserva.** La `051` usa una restricción de exclusión por cancha y rango horario. Una reserva cancelada libera su intervalo.
 - **Lluvia.** Según el acuerdo B2B, la lluvia en cancha descubierta obliga al complejo a devolver la seña. Un bloqueo por lluvia sobre reservas ya pagas tiene que disparar ese circuito, no solo cerrar la grilla.
 - Probar en rama con preview y `seed.sql`. Ver [[Obsidian/02 Arquitectura/Zonas sensibles|Zonas sensibles]].
 
@@ -40,4 +40,8 @@ La cláusula de devolución por lluvia del acuerdo B2B (`src/lib/legal/identity.
 
 ## Evidencia
 
-Propuesta del 27/11/2026, sin código.
+Implementada en la rama `codex/grilla-configurable`. El panel abre en vista semanal y permite pasar al día. El dueño configura la apertura en Perfil del Complejo y edita la duración en Mis Canchas. La grilla pública, la reserva y la reprogramación consultan la misma disponibilidad.
+
+La migración `051` recalcula los fines públicos guardados como 23:59 y agrega una restricción que impide cruzar reservas y bloqueos. En Supabase local se comprobaron los turnos de 90 minutos, los cruces de medianoche y la cancelación por lluvia en cancha descubierta. El complejo registra la devolución después de efectuarla. En navegador se probaron la vista semanal móvil, el guardado de horarios, los bloqueos y el acceso público a la reserva.
+
+En producción, una consulta de solo lectura encontró 16 reservas con la hora de fin antigua y ningún cruce tras recalcularla. La migración y el despliegue siguen pendientes de publicación coordinada.

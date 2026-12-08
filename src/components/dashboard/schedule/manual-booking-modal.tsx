@@ -23,6 +23,7 @@ function useOpenManualBooking(): OpenManualBooking {
 interface ManualBookingProviderProps {
   courts: ManualBookingCourt[]
   pricingRules: PriceRule[]
+  venueId: string
   currentDate: string
   children: ReactNode
 }
@@ -31,7 +32,7 @@ interface ManualBookingProviderProps {
  * Tiene el modal de reserva manual y deja abrirlo desde cualquier lugar del
  * calendario: el botón «Nuevo Turno» o una celda libre (B9).
  */
-export function ManualBookingProvider({ courts, pricingRules, currentDate, children }: ManualBookingProviderProps) {
+export function ManualBookingProvider({ courts, pricingRules, currentDate, venueId, children }: ManualBookingProviderProps) {
   const [state, setState] = useState({ open: false, preset: {} as ManualBookingPreset, session: 0 })
 
   const open = useCallback<OpenManualBooking>(
@@ -51,6 +52,7 @@ export function ManualBookingProvider({ courts, pricingRules, currentDate, child
           {/* `key` remonta el formulario en cada apertura: arranca con la cancha y hora elegidas. */}
           <ManualBookingForm
             key={state.session}
+            venueId={venueId}
             courts={courts}
             pricingRules={pricingRules}
             currentDate={currentDate}
@@ -73,15 +75,9 @@ export function NewBookingButton() {
 }
 
 /** Celda libre del calendario: un botón de verdad, con teclado y nombre accesible. */
-export function FreeSlotButton({ courtId, courtName, hour }: { courtId: string; courtName: string; hour: number }) {
-  const open = useOpenManualBooking()
-  const label = `${String(hour).padStart(2, "0")}:00`
-  return (
-    <button
-      type="button"
-      aria-label={`Cargar turno en ${courtName} a las ${label}`}
-      onClick={() => open({ courtId, hour })}
-      className="h-full min-h-[80px] w-full border-r last:border-r-0 border-dashed hover:bg-muted/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-    />
-  )
+export function FreeSlotButton({courtId,courtName,date,time,end}: {courtId:string;courtName:string;date:string;time:string;end:string}) {
+  const open=useOpenManualBooking()
+  return <button type="button" className="rounded border border-primary/40 px-2 py-1.5 text-sm text-primary hover:bg-primary/10"
+    aria-label={`Cargar turno en ${courtName} el ${date} de ${time} a ${end}`}
+    onClick={()=>open({courtId,date,time})}>{time.slice(0,5)}–{end.slice(0,5)}</button>
 }

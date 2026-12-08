@@ -46,11 +46,12 @@ export async function createManualBooking(formData: FormData): Promise<ManualBoo
   }
 
   // B3: antes el fin era "23:59:00" fijo.
-  const endTime = slotEndTime(time, court.slot_duration_minutes)
+  let endTime = slotEndTime(time, court.slot_duration_minutes)
   if (!endTime) {
-    return {
-      error: `Un turno de ${court.slot_duration_minutes} minutos a las ${time.slice(0, 5)} termina después de medianoche. Por ahora no se puede cargar.`,
-    }
+    const {data:slots,error}=await supabase.rpc('get_schedule_slots',{p_venue_id:court.venue_id,p_date:date})
+    const slot=slots?.find(s=>s.court_id===courtId && s.start_time.slice(0,5)===time.slice(0,5) && s.available)
+    if (error || !slot) return {error:"La cancha no ofrece este turno después de medianoche."}
+    endTime=slot.end_time
   }
 
   // `user_id` es obligatorio: se guarda el dueño y el nombre del cliente va aparte.
@@ -70,7 +71,8 @@ export async function createManualBooking(formData: FormData): Promise<ManualBoo
   })
 
   if (error) {
-    if (error.code === "23505") return { error: "Ese horario ya está reservado en esa cancha." }
+    if (error.code === "23514") return {error:"El turno queda fuera del horario configurado."}
+    if (error.code === "23505" || error.code === "23P01") return { error: "Ese horario ya está reservado en esa cancha." }
     console.error("createManualBooking:", error)
     return { error: "No se pudo guardar la reserva. Probá de nuevo." }
   }

@@ -230,7 +230,7 @@ export default async function VenuePage({ params }: { params: { id: string } }) 
                 Cargando disponibilidad...
               </div>
             }>
-              <AvailabilityGrid venueId={venue.id} courts={courts} pricingRules={pricingRules} />
+              <AvailabilityGrid venueId={venue.id} courts={courts} />
             </Suspense>
           </section>
 

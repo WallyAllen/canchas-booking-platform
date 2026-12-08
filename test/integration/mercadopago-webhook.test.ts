@@ -66,13 +66,11 @@ vi.mock('@/lib/supabase/server', () => ({
       }),
       update: (payload: Record<string, unknown>) => {
         mocks.updateSpy(payload)
-        return {
-          eq: () => ({
-            select: () => ({
-              single: async () => mocks.updateResult
-            })
-          })
+        const query = {
+          eq: () => query,
+          select: () => ({ maybeSingle: async () => mocks.updateResult })
         }
+        return query
       },
       upsert: async (payload: Record<string, unknown>, opts: Record<string, unknown>) => {
         mocks.upsertSpy(table, payload, opts)
@@ -234,7 +232,7 @@ describe('webhook de Mercado Pago: pago aprobado sobre reserva no vigente', () =
     expect(mocks.notifySpy).toHaveBeenCalled()
   })
 
-  it('marca para reembolso si otro usuario ya tomó el turno (23505)', async () => {
+  it.each(['23505', '23P01'])('marca para reembolso si el intervalo ya está ocupado (%s)', async (code) => {
     mocks.currentBooking = {
       id: 'booking-uuid-1',
       status: 'cancelled',
@@ -245,7 +243,7 @@ describe('webhook de Mercado Pago: pago aprobado sobre reserva no vigente', () =
     }
     // El índice parcial bookings_no_double_booking_idx (migración 008) rechaza
     // reactivar un turno que ya tiene otra reserva activa.
-    mocks.updateResult = { data: null, error: { code: '23505', message: 'duplicate key' } }
+    mocks.updateResult = { data: null, error: { code, message: 'occupied interval' } }
 
     const res = await POST(webhookRequest())
 

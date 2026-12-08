@@ -25,18 +25,19 @@ function chain(result: unknown) {
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
+    rpc: () => ({data:[{court_id:'court-1',slot_date:params.date,start_time:'20:00:00',end_time:'21:00:00',priced:true,available:true}],error:null}),
     from: (tabla: string) => ({
       select: () =>
         tabla === 'courts'
           ? chain({ data: state.court, error: null })
-          : chain({ data: state.rules, error: null })
+          : chain({ data: state.rules.map(rule=>({...Object(rule),court_id:'court-1',day_of_week:new Date(params.date).getUTCDay(),start_time:'08:00:00',end_time:'23:59:00'})), error: null })
     })
   }),
   createAdminClient: () => ({
     from: () => ({
       insert: () => chain(state.insertResult),
       select: () => chain({ data: state.existing, error: null }),
-      update: () => chain({ data: null, error: null })
+      update: () => chain({ data: state.existing, error: null })
     })
   })
 }))
@@ -45,7 +46,7 @@ import { createPendingBooking, BookingError } from '@/lib/booking/create-pending
 
 const params = {
   courtId: 'court-1',
-  date: '2026-09-10',
+  date: '2099-09-10',
   time: '20:00',
   userId: 'user-1',
   depositMethod: 'transfer' as const

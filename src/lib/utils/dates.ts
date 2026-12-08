@@ -65,7 +65,9 @@ export function addDays(date: string, days: number): string {
 
 /** `true` si el texto es una fecha `aaaa-mm-dd` (por ejemplo, un `?date=` de la URL). */
 export function isIsoDate(value: string | undefined): value is string {
-  return value !== undefined && ISO_DATE.test(value)
+  if (!value || !ISO_DATE.test(value)) return false
+  const [year,month,day] = value.split('-').map(Number)
+  return year>0 && month>=1 && month<=12 && day>=1 && day<=daysInMonth(year,month)
 }
 
 /**

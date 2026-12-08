@@ -1,3 +1,7 @@
+import { futureSlot, clockRange } from "@/lib/booking/schedule"
+import { resolvePrice } from "@/lib/booking/resolvePrice"
+import { isIsoDate } from "@/lib/utils/dates"
+import { dayOfWeekFromIsoDate } from "@/lib/utils/scheduleHours"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { BookingWizard } from "@/components/booking/booking-wizard"
@@ -21,7 +25,7 @@ export default async function BookingPage({
   }
 
   const { date, time } = searchParams
-  if (!date || !time) {
+  if (!isIsoDate(date) || !time || !/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(time)) {
     redirect("/search")
   }
 
@@ -41,36 +45,23 @@ export default async function BookingPage({
   }
 
   // 3. Obtener el precio para ese día y horario usando pricing_rules
-  const bookingDate = new Date(`${date}T${time}`)
-  const dayOfWeek = bookingDate.getDay() // 0 = Domingo, 1 = Lunes...
-  const timeStr = time.substring(0, 5) // HH:MM
-
-  const { data: rules } = await (supabase.from("pricing_rules"))
-    .select("*")
-    .eq("court_id", court.id)
-    .eq("day_of_week", dayOfWeek)
-    .lte("start_time", `${timeStr}:00`)
-    .gte("end_time", `${timeStr}:00`)
-
-  let price = 0
-  let isPromo = false
-
-  if (rules && rules.length > 0) {
-    // Tomar la regla que encaje
-    const rule = rules[0]
-    if (rule.is_promo_active && rule.promo_price) {
-      price = rule.promo_price
-      isPromo = true
-    } else {
-      price = rule.price
-    }
-  }
+  const timeStr = time.slice(0,5)
+  const dayOfWeek = dayOfWeekFromIsoDate(date)
+  const [rates, schedule] = await Promise.all([
+    supabase.from("pricing_rules").select("*").eq("court_id",court.id).eq("day_of_week",dayOfWeek),
+    supabase.rpc("get_schedule_slots",{p_venue_id:court.venue_id,p_date:date}),
+  ])
+  if (rates.error || schedule.error) throw new Error("No se pudo consultar la grilla de la cancha")
+  const rules = rates.data ?? []
+  const slot = schedule.data?.find(s => s.court_id === court.id && s.start_time.slice(0,5) === timeStr && s.priced && futureSlot(s))
+  const price = resolvePrice(rules,court.id,dayOfWeek,timeStr)
+  const isPromo = rules.some(r => r.is_promo_active && r.promo_price === price && r.start_time <= timeStr + ":00" && r.end_time > timeStr + ":00")
 
   // Sin regla de precio para ese día y horario no se inventa un monto: el
   // fallback anterior (`price = 15000`) mostraba un precio que nadie fijó y
   // de todos modos terminaba en 409 al pagar, porque createPendingBooking()
   // rechaza la reserva si no hay tarifa configurada.
-  if (price === 0) {
+  if (!price) {
     return (
       <div className="container max-w-2xl mx-auto py-20 text-center">
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-8">
@@ -96,7 +87,7 @@ export default async function BookingPage({
   let booking = existingBookings && existingBookings.length > 0 ? existingBookings[0] : null;
   const isAvailable = !booking || (booking.user_id === user.id && booking.payment_status === "pending");
 
-  if (!isAvailable) {
+  if (!slot || !isAvailable || (!booking && !slot.available)) {
     return (
       <div className="container max-w-2xl mx-auto py-20 text-center">
         <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-8">
@@ -123,7 +114,7 @@ export default async function BookingPage({
         court_id: court.id,
         booking_date: date,
         start_time: `${timeStr}:00`,
-        end_time: "23:59:00", // En MVP es de 1h pero simplificamos
+        end_time: slot.end_time,
         total_price: price,
         payment_status: "pending",
         status: "pending"
@@ -136,7 +127,7 @@ export default async function BookingPage({
       return (
         <div className="container py-20 text-center">
           <h2 className="text-2xl font-bold mb-4">Error al iniciar reserva</h2>
-          <p className="text-muted-foreground mb-4">Hubo un problema al procesar tu solicitud.</p>
+          <p className="text-muted-foreground mb-4">{["23P01","23505","23514"].includes(insertError.code) ? "El turno ya no está disponible. Elegí otro horario." : "Hubo un problema al procesar tu solicitud."}</p>
           <a href={`/venue/${court.venue_id}`} className="text-primary hover:underline">Volver al complejo</a>
         </div>
       )
@@ -153,6 +144,8 @@ export default async function BookingPage({
     venueCity: court.venues.city,
     date,
     time: timeStr,
+    range: clockRange(timeStr,slot.end_time),
+    duration: court.slot_duration_minutes,
     price,
     isPromo,
     requireDeposit,

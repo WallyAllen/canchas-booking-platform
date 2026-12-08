@@ -2,7 +2,9 @@
 "use client"
 import { useState } from "react"
 import { resolvePrice, type PriceRule } from "@/lib/booking/resolvePrice"
-import { ALL_HOURS, dayOfWeekFromIsoDate, tariffHours } from "@/lib/utils/scheduleHours"
+import { dayOfWeekFromIsoDate } from "@/lib/utils/scheduleHours"
+import { useScheduleSlots } from "@/hooks/useScheduleSlots"
+import { clockRange } from "@/lib/booking/schedule"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/use-toast"
 import { createManualBooking } from "@/app/dashboard/schedule/actions"
@@ -15,38 +17,36 @@ export interface ManualBookingCourt {
 /** Cancha y hora con que abre el formulario, por ejemplo desde una celda del calendario. */
 export interface ManualBookingPreset {
   courtId?: string
-  hour?: number
+  date?: string
+  time?: string
 }
 
 interface ManualBookingFormProps {
   courts: ManualBookingCourt[]
   pricingRules: PriceRule[]
+  venueId: string
   currentDate: string
   preset: ManualBookingPreset
   onDone: () => void
 }
 
 const FIELD = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-const toTime = (hour: number) => `${String(hour).padStart(2, "0")}:00:00`
+
 
 /** Se monta de nuevo cada vez que se abre el modal, así arranca limpio. */
-export function ManualBookingForm({ courts, pricingRules, currentDate, preset, onDone }: ManualBookingFormProps) {
+export function ManualBookingForm({ courts, pricingRules, currentDate, venueId, preset, onDone }: ManualBookingFormProps) {
   const [loading, setLoading] = useState(false)
   const [courtId, setCourtId] = useState(preset.courtId ?? courts[0]?.id ?? "")
-  const [date, setDate] = useState(currentDate)
-  const [hour, setHour] = useState<number | null>(preset.hour ?? null)
+  const [date, setDate] = useState(preset.date ?? currentDate)
+  const [hour, setHour] = useState(preset.time ?? "")
   // null = mostrar el precio sugerido; un texto = lo que escribió el canchero.
   const [priceInput, setPriceInput] = useState<string | null>(null)
 
-  // Horas con tarifa para esa cancha y ese día. Sin tarifa, o si la hora
-  // elegida no tiene tarifa en esa cancha, se ofrecen las 24: el canchero
-  // puede cargar un turno igual.
   const day = date ? dayOfWeekFromIsoDate(date) : null
-  const courtHours = day === null ? [] : tariffHours(pricingRules, [courtId], day)
-  const hours = courtHours.length > 0 && (hour === null || courtHours.includes(hour)) ? courtHours : ALL_HOURS
-  const selectedHour = hour !== null && hours.includes(hour) ? hour : hours[0]
-
-  const suggested = day === null ? null : resolvePrice(pricingRules, courtId, day, toTime(selectedHour))
+  const {slots, loading: fetching, error} = useScheduleSlots(venueId,date)
+  const times = slots.filter(s => s.court_id === courtId && s.available)
+  const selected = times.find(s => s.start_time===hour) ?? times[0]
+  const suggested = selected && day!==null ? resolvePrice(pricingRules,courtId,day,selected.start_time) : null
   const price = priceInput ?? (suggested === null ? "" : String(suggested))
 
   /** Al cambiar cancha, fecha u hora se vuelve a proponer el precio de la tarifa. */
@@ -92,9 +92,10 @@ export function ManualBookingForm({ courts, pricingRules, currentDate, preset, o
         </div>
         <div className="space-y-2">
           <label className="text-sm font-medium leading-none">Horario</label>
-          <select name="time" required value={toTime(selectedHour)} onChange={(e) => changeSlot(() => setHour(parseInt(e.target.value, 10)))} className={FIELD}>
-            {hours.map(h => (
-              <option key={h} value={toTime(h)}>{toTime(h).slice(0, 5)} hs</option>
+          <select name="time" required aria-label="Horario" value={selected?.start_time ?? ""} onChange={(e) => changeSlot(() => setHour(e.target.value))} className={FIELD}>
+            {!selected && <option value="">{fetching ? "Cargando…" : error ? "Error al cargar" : "Sin turnos libres"}</option>}
+            {times.map(h => (
+              <option key={h.start_time} value={h.start_time}>{clockRange(h.start_time,h.end_time)}</option>
             ))}
           </select>
         </div>
@@ -116,7 +117,7 @@ export function ManualBookingForm({ courts, pricingRules, currentDate, preset, o
       </div>
 
       <div className="pt-4">
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading || !selected}>
           {loading ? "Guardando..." : "Confirmar Reserva"}
         </Button>
       </div>

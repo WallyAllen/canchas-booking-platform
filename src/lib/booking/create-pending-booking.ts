@@ -1,5 +1,7 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import type { PricingRule } from '@/types/domain'
+import { resolvePrice } from './resolvePrice'
+import { futureSlot } from './schedule'
+import { dayOfWeekFromIsoDate } from '@/lib/utils/scheduleHours'
 
 export type DepositMethod = 'mercadopago' | 'transfer'
 
@@ -52,29 +54,16 @@ export async function createPendingBooking(params: {
   }
 
   // Precio según pricing_rules para ese día y horario.
-  const bookingDate = new Date(`${date}T${time}`)
-  const dayOfWeek = bookingDate.getDay()
-
-  const { data: rules } = await supabase.from('pricing_rules')
-    .select('*')
-    .eq('court_id', courtId)
-    .eq('day_of_week', dayOfWeek)
-    .lte('start_time', `${time}:00`)
-    .gte('end_time', `${time}:00`)
-
-  // Sin regla de precio para ese día y horario no se inventa un monto. El
-  // fallback anterior era `price = 15000`, y como las tarjetas muestran "$0"
-  // cuando no hay tarifas, el usuario veía gratis y se le cobraba $15.000 de un
-  // valor que no configuró nadie. Preferimos no vender el turno.
-  if (!rules || rules.length === 0) {
-    throw new BookingError(
-      'Este turno todavía no tiene tarifa configurada. Escribile al complejo para coordinarlo.',
-      409
-    )
-  }
-
-  const rule = rules[0] as PricingRule
-  const price = rule.is_promo_active && rule.promo_price ? rule.promo_price : rule.price
+  const dayOfWeek = dayOfWeekFromIsoDate(date)
+  const [rates,schedule] = await Promise.all([
+    supabase.from('pricing_rules').select('*').eq('court_id',courtId).eq('day_of_week',dayOfWeek),
+    supabase.rpc('get_schedule_slots',{p_venue_id:court.venue_id,p_date:date}),
+  ])
+  if (rates.error || schedule.error) throw new BookingError('No se pudo consultar la grilla',503)
+  const price = resolvePrice(rates.data ?? [],courtId,dayOfWeek,time)
+  const slot = schedule.data?.find(s => s.court_id===courtId && s.start_time.slice(0,5)===time && s.priced && futureSlot(s))
+  if (!price) throw new BookingError('Este turno no tiene tarifa configurada.',409)
+  if (!slot) throw new BookingError('Este turno queda fuera del horario disponible.',409)
 
   const venueId = court.venue_id as string
   const requireDeposit = court.venues?.require_deposit ?? true
@@ -88,7 +77,7 @@ export async function createPendingBooking(params: {
       court_id: courtId,
       booking_date: date,
       start_time: `${time}:00`,
-      end_time: '23:59:00',
+      end_time: slot.end_time,
       total_price: price,
       deposit_amount: depositAmount,
       deposit_method: depositMethod,
@@ -99,21 +88,8 @@ export async function createPendingBooking(params: {
     .single()
 
   if (insertError || !booking) {
-    // El índice único parcial (court_id, booking_date, start_time) es la defensa
-    // real contra doble reserva. Pero que haya saltado no significa que el turno
-    // lo tenga otro: lo más común es que sea una reserva pendiente del MISMO
-    // usuario, de un intento anterior que no llegó a pagarse.
-    //
-    // Eso pasaba, por ejemplo, si volvía atrás desde la pantalla de transferencia
-    // y reintentaba. Y era una trampa sin salida: la reserva pendiente por
-    // transferencia vive 3 horas antes de que la levante el cron (migración 029),
-    // así que el usuario quedaba sin poder reservar su propio turno durante todo
-    // ese rato, viendo "Ese turno ya fue reservado" sobre algo que había
-    // reservado él.
-    //
-    // Si el turno lo tiene su propia reserva pendiente, se reutiliza en vez de
-    // fallar: es exactamente la reserva que estaba tratando de crear.
-    if (insertError?.code === '23505') {
+    // Un reintento puede encontrar la reserva pendiente del mismo jugador.
+    if (insertError && ['23505','23P01'].includes(insertError.code)) {
       const { data: existing } = await adminSupabase.from('bookings')
         .select('id, user_id, status, payment_status')
         .eq('court_id', courtId)
@@ -128,14 +104,16 @@ export async function createPendingBooking(params: {
         (existing?.payment_status === 'pending' || existing?.payment_status === 'awaiting_verification')
 
       if (existing && esPropiaYPendiente) {
-        await adminSupabase
+        const {data: updated,error: updateError} = await adminSupabase
           .from('bookings')
           .update({
             deposit_amount: depositAmount,
             deposit_method: depositMethod,
             total_price: price,
           })
-          .eq('id', existing.id)
+          .eq('id', existing.id).eq('user_id',userId).eq('status','pending')
+          .eq('payment_status',existing.payment_status).select('id').maybeSingle()
+        if (updateError || !updated) throw new BookingError('La reserva cambió. Volvé a consultar el turno.',409)
 
         return {
           bookingId: existing.id,

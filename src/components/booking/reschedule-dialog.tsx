@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Dialog,
@@ -12,7 +12,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { createClient } from "@/lib/supabase/client"
+import { useScheduleSlots } from "@/hooks/useScheduleSlots"
+import { futureSlot, clockRange } from "@/lib/booking/schedule"
+import { todayArgentina } from "@/lib/utils/dates"
 import { AlertCircle, CalendarClock, Loader2 } from "lucide-react"
 
 interface RescheduleDialogProps {
@@ -20,17 +22,8 @@ interface RescheduleDialogProps {
   onSuccess?: () => void
 }
 
-/** Franja horaria ofrecida para elegir nuevo turno. Igual que en la grilla de disponibilidad. */
-const HOURS = Array.from({ length: 24 }, (_, h) => h)
-
-function getLocalDateString(date: Date) {
-  const offset = date.getTimezoneOffset() * 60000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 10)
-}
-
 export function RescheduleDialog({ booking, onSuccess }: RescheduleDialogProps) {
   const router = useRouter()
-  const supabase = createClient()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,60 +37,20 @@ export function RescheduleDialog({ booking, onSuccess }: RescheduleDialogProps) 
   const venueId = booking.courts?.venues?.id ?? null
   const canReschedule = diffHours >= 2 && venueId !== null
 
-  const minDate = getLocalDateString(now)
+  const minDate = todayArgentina()
   const [selectedDate, setSelectedDate] = useState(booking.booking_date)
-  const [selectedHour, setSelectedHour] = useState<number | null>(null)
-  const [occupiedHours, setOccupiedHours] = useState<Set<number>>(new Set())
-  const [loadingSlots, setLoadingSlots] = useState(false)
-
-  useEffect(() => {
-    if (!open || !venueId) return
-    let cancelled = false
-    setLoadingSlots(true)
-    setSelectedHour(null)
-
-    const load = async () => {
-      const { data, error: rpcError } = await supabase
-        .rpc("get_venue_availability", { p_venue_id: venueId, p_date: selectedDate })
-      if (cancelled) return
-
-      if (rpcError) {
-        console.error("Error cargando disponibilidad:", rpcError)
-        setOccupiedHours(new Set())
-      } else {
-        const rows = (data || []) as { court_id: string, start_time: string }[]
-        const occupied = new Set(
-          rows
-            .filter((row) => row.court_id === booking.court_id)
-            .map((row) => parseInt(row.start_time.slice(0, 2), 10))
-        )
-        setOccupiedHours(occupied)
-      }
-      setLoadingSlots(false)
-    }
-
-    load()
-    return () => { cancelled = true }
-  }, [open, selectedDate, venueId, booking.court_id, supabase])
-
-  const isToday = selectedDate === minDate
-
-  const availableHours = useMemo(() => {
-    const currentHour = new Date().getHours()
-    return HOURS.filter((h) => {
-      if (occupiedHours.has(h)) return false
-      if (isToday && h <= currentHour) return false
-      return true
-    })
-  }, [occupiedHours, isToday])
+  const [selectedHour, setSelectedHour] = useState<string | null>(null)
+  const { slots, loading: loadingSlots, error: slotError } = useScheduleSlots(open ? venueId : null, selectedDate)
+  const availableHours = slots.filter(s => s.court_id === booking.court_id && s.priced && s.available && futureSlot(s))
+  const selected = availableHours.find(s => s.start_time === selectedHour)
 
   const handleConfirm = async () => {
-    if (selectedHour === null) return
+    if (!selected) return
     setLoading(true)
     setError(null)
 
     try {
-      const newStartTime = `${selectedHour.toString().padStart(2, '0')}:00`
+      const newStartTime = `${selected.start_time.slice(0,5)}`
       const res = await fetch('/api/booking/reschedule', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -154,7 +107,7 @@ export function RescheduleDialog({ booking, onSuccess }: RescheduleDialogProps) 
                   type="date"
                   min={minDate}
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
+                  onChange={(e) => { setSelectedDate(e.target.value); setSelectedHour(null) }}
                   className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
                 />
               </div>
@@ -165,22 +118,22 @@ export function RescheduleDialog({ booking, onSuccess }: RescheduleDialogProps) 
                   <div className="flex items-center justify-center py-6 text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin" />
                   </div>
-                ) : availableHours.length === 0 ? (
+                ) : slotError ? <p role="alert">No se pudo consultar la disponibilidad.</p> : availableHours.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No hay horarios libres ese día. Probá otra fecha.</p>
                 ) : (
                   <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto">
                     {availableHours.map((h) => (
                       <button
-                        key={h}
+                        key={h.start_time}
                         type="button"
-                        onClick={() => setSelectedHour(h)}
+                        onClick={() => setSelectedHour(h.start_time)}
                         className={`h-9 rounded-md border text-xs font-medium transition-colors ${
-                          selectedHour === h
+                          selectedHour === h.start_time
                             ? 'bg-primary border-primary text-primary-foreground'
                             : 'border-border/50 hover:bg-muted'
                         }`}
                       >
-                        {h}:00
+                        {clockRange(h.start_time,h.end_time)}
                       </button>
                     ))}
                   </div>
@@ -202,7 +155,7 @@ export function RescheduleDialog({ booking, onSuccess }: RescheduleDialogProps) 
             Cerrar
           </Button>
           {canReschedule && (
-            <Button onClick={handleConfirm} disabled={selectedHour === null || loading}>
+            <Button onClick={handleConfirm} disabled={!selected || loading}>
               {loading ? "Reprogramando..." : "Confirmar"}
             </Button>
           )}

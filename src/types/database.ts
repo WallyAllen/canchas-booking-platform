@@ -9,6 +9,68 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      "court_calendar_entries": {
+          Row: {
+              "booking_id": string | null;
+              "court_id": string;
+              "ends_at": string;
+              "id": string;
+              "reason": string | null;
+              "starts_at": string;
+          };
+          ComputedFields: never;
+          Insert: {
+              "booking_id"?: string | null;
+              "court_id": string;
+              "ends_at": string;
+              "id"?: string;
+              "reason"?: string | null;
+              "starts_at": string;
+          };
+          Update: {
+              "booking_id"?: string | null;
+              "court_id"?: string;
+              "ends_at"?: string;
+              "id"?: string;
+              "reason"?: string | null;
+              "starts_at"?: string;
+          };
+          Relationships: [
+              {
+                  foreignKeyName: "court_calendar_entries_booking_id_fkey";
+                  columns: [
+                      "booking_id"
+                  ];
+                  isOneToOne: true;
+                  referencedRelation: "bookings";
+                  referencedColumns: [
+                      "id"
+                  ];
+              },
+              {
+                  foreignKeyName: "court_calendar_entries_booking_id_fkey";
+                  columns: [
+                      "booking_id"
+                  ];
+                  isOneToOne: true;
+                  referencedRelation: "venue_booking_contacts";
+                  referencedColumns: [
+                      "booking_id"
+                  ];
+              },
+              {
+                  foreignKeyName: "court_calendar_entries_court_id_fkey";
+                  columns: [
+                      "court_id"
+                  ];
+                  isOneToOne: false;
+                  referencedRelation: "courts";
+                  referencedColumns: [
+                      "id"
+                  ];
+              }
+          ];
+      };
       profiles: {
         Row: {
           id: string
@@ -865,6 +927,31 @@ export interface Database {
       }
     }
     Functions: {
+      "add_court_block": {
+          Args: {
+              "p_confirm_rain": boolean;
+              "p_court": string;
+              "p_end": string;
+              "p_reason": string;
+              "p_start": string;
+          };
+          Returns: undefined;
+      };
+      "get_schedule_slots": {
+          Args: {
+              "p_date": string;
+              "p_days"?: number;
+              "p_venue_id": string;
+          };
+          Returns: {
+              "available": boolean;
+              "court_id": string;
+              "end_time": string;
+              "priced": boolean;
+              "slot_date": string;
+              "start_time": string;
+          }[];
+      };
       /** Migración 046: permite al dueño del complejo responder una reseña sin ver user_id. */
       reply_to_venue_review: {
         Args: { p_review_id: string; p_response: string }

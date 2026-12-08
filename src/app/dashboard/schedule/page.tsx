@@ -1,104 +1,111 @@
-
-import { createClient } from "@/lib/supabase/server"
-import { redirect } from "next/navigation"
-import Link from "next/link"
-import { isIsoDate, todayArgentina } from "@/lib/utils/dates"
-import { calendarHours } from "@/lib/utils/scheduleHours"
-import { Card,} from "@/components/ui/card"
-
-import { ScheduleNavigation } from "@/components/dashboard/schedule/schedule-navigation"
-import { ManualBookingProvider, NewBookingButton } from "@/components/dashboard/schedule/manual-booking-modal"
-import { ScheduleGrid } from "@/components/dashboard/schedule/schedule-grid"
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { addDays, isIsoDate, todayArgentina } from '@/lib/utils/dates'
+import { dayOfWeekFromIsoDate } from '@/lib/utils/scheduleHours'
+import { CourtBlocks } from '@/components/dashboard/schedule/court-blocks'
+import { ManualBookingProvider, NewBookingButton } from '@/components/dashboard/schedule/manual-booking-modal'
+import { ScheduleGrid } from '@/components/dashboard/schedule/schedule-grid'
+import { ScheduleNavigation } from '@/components/dashboard/schedule/schedule-navigation'
+import { RainRefunds } from '@/components/dashboard/schedule/rain-refunds'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SchedulePage({
   searchParams,
 }: {
-  searchParams: { date?: string }
+  searchParams: { date?: string; view?: string }
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/login")
-
-  const { data: venues } = await supabase.from("venues")
-    .select("*, courts(*)")
-    .eq("owner_id", user.id)
-
+  const db = await createClient()
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+  if (!user) redirect('/login')
+  const { data: venues, error: venueError } = await db
+    .from('venues')
+    .select('id,courts(*)')
+    .eq('owner_id', user.id)
+  if (venueError) throw venueError
   const venue = venues?.[0]
-  if (!venue) redirect("/dashboard")
-
-  // B5: "hoy" en hora argentina; toISOString() daba el día siguiente desde las 21 h.
-  const currentDate = isIsoDate(searchParams.date) ? searchParams.date : todayArgentina()
-
-  const courtIds = venue.courts.map((c) => c.id)
-
-  // Fetch bookings for that date
-  const { data: bookingsData } = await supabase.from("bookings")
-    .select("*, courts(name)")
-    .in("court_id", courtIds)
-    .eq("booking_date", currentDate)
-
-  // B1: las horas de la grilla salen de las tarifas, como en la grilla pública.
-  // B3: el precio sugerido de la reserva manual sale de las mismas filas.
-  const { data: rulesData } = await supabase.from("pricing_rules")
-    .select("court_id, day_of_week, start_time, end_time, price, promo_price, is_promo_active")
-    .in("court_id", courtIds)
-  const pricingRules = rulesData || []
-
-  const bookingsRaw = bookingsData || []
-
-  // Cláusula 4.1: el nombre del jugador sale de la vista 038, no de un join
-  // directo a `profiles`. Sin fila para reservas manuales (esas ya traen
-  // `manual_client_name`) ni canceladas.
-  const bookingIds = bookingsRaw.map((b) => b.id)
-  const { data: contactsData } = bookingIds.length
-    ? await supabase.from("venue_booking_contacts").select("booking_id, full_name").in("booking_id", bookingIds)
-    : { data: [] }
-
-  const nameByBooking = new Map((contactsData || []).map((c) => [c.booking_id, c.full_name]))
-  const bookings = bookingsRaw.map((b) => ({
-    ...b,
-    profiles: nameByBooking.has(b.id) ? { full_name: nameByBooking.get(b.id) ?? null } : null,
-  }))
-
-  // Antes era 16 a 23 fijo y una reserva fuera de ese rango no se dibujaba.
-  // Ahora son las horas con tarifa más las de cada reserva del día.
-  const hours = calendarHours({
-    rules: pricingRules,
-    courtIds,
-    date: currentDate,
-    bookingStartTimes: bookings.map((b) => b.start_time),
-  })
-
+  if (!venue) redirect('/dashboard')
+  const date = isIsoDate(searchParams.date) ? searchParams.date : todayArgentina()
+  const weekly = searchParams.view !== 'day'
+  const start = weekly ? addDays(date, -((dayOfWeekFromIsoDate(date) + 6) % 7)) : date
+  const dates = Array.from({ length: weekly ? 7 : 1 }, (_, i) => addDays(start, i))
+  const until = addDays(start, dates.length)
+  const ids = venue.courts.map((c) => c.id)
+  const [schedule, appointments, prices, blocks, refunds] = await Promise.all([
+    db.rpc('get_schedule_slots', { p_venue_id: venue.id, p_date: start, p_days: dates.length }),
+    db
+      .from('bookings')
+      .select('id,court_id,booking_date,start_time,end_time,status,payment_status,manual_client_name')
+      .in('court_id', ids)
+      .gte('booking_date', start)
+      .lt('booking_date', until)
+      .order('start_time'),
+    db.from('pricing_rules').select('*').in('court_id', ids),
+    db
+      .from('court_calendar_entries')
+      .select('*')
+      .in('court_id', ids)
+      .is('booking_id', null)
+      .lt('starts_at', until)
+      .gt('ends_at', start)
+      .order('starts_at'),
+    db
+      .from('bookings')
+      .select('id,court_id,booking_date,start_time,deposit_amount,payment_status')
+      .in('court_id', ids)
+      .eq('status', 'cancelled')
+      .eq('cancelled_reason', 'venue_rain')
+      .in('payment_status', ['paid', 'awaiting_verification'])
+      .order('booking_date'),
+  ])
+  for (const result of [schedule, appointments, prices, blocks, refunds]) if (result.error) throw result.error
+  const rows = appointments.data ?? []
+  const contacts = rows.length
+    ? await db
+        .from('venue_booking_contacts')
+        .select('booking_id,full_name')
+        .in(
+          'booking_id',
+          rows.map((b) => b.id),
+        )
+    : { data: [], error: null }
+  if (contacts.error) throw contacts.error
+  const names = new Map(contacts.data?.map((c) => [c.booking_id, c.full_name]))
+  const bookings = rows.map((b) => ({ ...b, name: b.manual_client_name || names.get(b.id) || 'Reserva' }))
   return (
-    <ManualBookingProvider courts={venue.courts} pricingRules={pricingRules} currentDate={currentDate}>
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Calendario</h1>
-          <p className="text-muted-foreground">Gestiona la grilla horaria de tus canchas.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ScheduleNavigation currentDate={currentDate} />
+    <ManualBookingProvider
+      courts={venue.courts}
+      pricingRules={prices.data ?? []}
+      currentDate={date}
+      venueId={venue.id}
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold">Calendario</h1>
           <NewBookingButton />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav aria-label="Vista del calendario" className="flex gap-2">
+            {['day', 'week'].map((v) => (
+              <Link
+                key={v}
+                aria-current={weekly === (v === 'week') ? 'page' : undefined}
+                className="rounded-md border px-3 py-2 text-sm aria-[current=page]:bg-muted"
+                href={`?date=${date}&view=${v}`}
+              >
+                {v === 'day' ? 'Día' : 'Semana'}
+              </Link>
+            ))}
+          </nav>
+          <ScheduleNavigation currentDate={date} weekly={weekly} />
+        </div>
+        <CourtBlocks courts={venue.courts} blocks={blocks.data ?? []} date={date} />
+        <RainRefunds bookings={refunds.data ?? []} courts={venue.courts} />
+        <ScheduleGrid dates={dates} courts={venue.courts} slots={schedule.data ?? []} bookings={bookings} />
       </div>
-
-      <Card className="overflow-hidden">
-        {hours.length === 0 ? (
-          <div className="py-10 px-4 text-center">
-            <p className="font-medium">No hay tarifas para este día</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              La grilla muestra las horas que tienen tarifa. Cargalas en{" "}
-              <Link href="/dashboard/courts" className="underline underline-offset-4">Canchas</Link>.
-            </p>
-          </div>
-        ) : (
-        <ScheduleGrid hours={hours} courts={venue.courts} bookings={bookings} />
-        )}
-      </Card>
-    </div>
     </ManualBookingProvider>
   )
 }

@@ -53,7 +53,7 @@ export default async function VenueBookingsPage() {
         </div>
       </div>
 
-      <BookingsClient initialBookings={bookings} courts={venue.courts} />
+      <BookingsClient initialBookings={bookings} />
     </div>
   )
 }

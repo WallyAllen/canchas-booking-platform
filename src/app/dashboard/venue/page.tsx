@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { OpeningHoursForm } from "@/components/dashboard/venue/opening-hours-form"
 import { VenuePhotosForm } from "@/components/dashboard/venue/venue-photos-form"
 import { VenueProfileForm, VenueLocationForm, VenuePaymentSettingsForm, VenueTransferDetailsForm } from "@/components/dashboard/venue/venue-forms"
 import { VenueMpConnectCard } from "@/components/dashboard/venue/venue-mp-connect-card"
@@ -45,6 +46,7 @@ export default async function VenueProfilePage({
         <VenueProfileForm venue={venue} />
       </Card>
 
+      <OpeningHoursForm venue={venue} />
       <VenuePhotosForm venueId={venue.id} initialPhotos={venue.photos || []} />
 
       <Card>

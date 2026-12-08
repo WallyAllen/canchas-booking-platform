@@ -117,7 +117,7 @@ export async function POST(request: Request) {
           return await orphan('cancelada_a_proposito')
         }
         // Tampoco tiene sentido confirmar un turno que ya pasó.
-        const slotStart = new Date(`${currentBooking.booking_date}T${currentBooking.start_time}`)
+        const slotStart = new Date(`${currentBooking.booking_date}T${currentBooking.start_time}-03:00`)
         if (Number.isNaN(slotStart.getTime()) || slotStart <= new Date()) {
           return await orphan('turno_ya_vencido')
         }
@@ -132,19 +132,21 @@ export async function POST(request: Request) {
           cancelled_reason: null
         })
         .eq('id', bookingId)
+        .eq('status', currentBooking.status)
+        .eq('payment_status', currentBooking.payment_status)
         .select('*, profiles(*), courts(*, venues(*))')
-        .single()
+        .maybeSingle()
 
       if (error) {
-        // 23505 = el índice parcial bookings_no_double_booking_idx (migración 008).
-        // Mientras esta reserva estaba cancelada, otro usuario tomó el turno. La
-        // base nos frena el overbooking; acá solo queda reembolsar.
-        if (error.code === '23505') {
+        // Una reserva o un bloqueo ocupó el intervalo mientras estaba cancelado.
+        if (error.code === '23505' || error.code === '23P01') {
           return await orphan('turno_reasignado')
         }
         console.error('Error actualizando booking en Supabase:', error)
         throw error
       }
+
+      if (!booking) throw new Error('La reserva cambió mientras se confirmaba el pago')
 
       // Notificaciones
       if (booking) {
