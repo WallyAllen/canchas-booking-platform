@@ -2,7 +2,7 @@
 title: Grilla configurable
 tags: [elpotrero, funcionalidad, complejo, sensible]
 tipo: funcionalidad
-estado: probada en local
+estado: publicada
 actualizado: 2026-12-08
 ---
 
@@ -44,4 +44,4 @@ Implementada en la rama `codex/grilla-configurable`. El panel abre en vista sema
 
 La migración `051` recalcula los fines públicos guardados como 23:59 y agrega una restricción que impide cruzar reservas y bloqueos. En Supabase local se comprobaron los turnos de 90 minutos, los cruces de medianoche y la cancelación por lluvia en cancha descubierta. El complejo registra la devolución después de efectuarla. En navegador se probaron la vista semanal móvil, el guardado de horarios, los bloqueos y el acceso público a la reserva.
 
-En producción, una consulta de solo lectura encontró 16 reservas con la hora de fin antigua y ningún cruce tras recalcularla. La migración y el despliegue siguen pendientes de publicación coordinada.
+Publicada el 08/12/2026. La migración `051` corrigió las 16 horas de fin heredadas. Supabase confirmó que todas las reservas vigentes tienen su intervalo en la grilla. En producción se verificó la disponibilidad como visitante y la entrada al flujo de reserva. Las acciones con sesión de dueño y el checkout con sesión de jugador se probaron en local.

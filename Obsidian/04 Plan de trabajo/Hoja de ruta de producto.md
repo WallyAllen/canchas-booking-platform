@@ -40,7 +40,7 @@ Son todos del lado del complejo. Ninguno rompe el build, y varios hacen que el c
   **Listo cuando:** las horas del calendario salen de las tarifas o del horario del complejo, igual que en `availability-grid.tsx`, y una reserva a las 10 aparece.
   **Resuelto:** las horas salen de `src/lib/utils/scheduleHours.ts`, compartido con la grilla pública. El panel suma además la hora de cada reserva del día, así no esconde una reserva fuera de tarifa. Test en `scheduleHours.test.ts`.
 
-- [ ] **B2 · Se pueden pisar turnos de distinta duración** — `grave` · `zona sensible`
+- [x] **B2 · Se pueden pisar turnos de distinta duración** — resuelto por la migración `051`
   `courts.slot_duration_minutes` existe y se edita en `court-form-modal.tsx`, pero la única protección contra doble reserva es un índice único sobre `(court_id, booking_date, start_time)` (migración `008`). Con turnos de 90 minutos, una reserva a las 20:00 y otra a las 21:00 conviven sin error. El calendario además dibuja todo como bloques de 1 hora.
   *`supabase/migrations/008_fix_booking_constraint.sql`*
   **Listo cuando:** una restricción de exclusión por rango horario (`btree_gist` sobre cancha y rango, excluyendo canceladas) rechaza el solapamiento, con test de integración. Probar en rama con preview antes de producción.
@@ -123,14 +123,14 @@ Dos cosas de producto que tienen que estar resueltas antes del piloto:
 
 Es la base de todo lo que sigue. Sin grilla real, el canchero mantiene el cuaderno en paralelo y El Potrero queda como un canal más.
 
-- [ ] **2.1 · [[Obsidian/03 Funcionalidades/Grilla configurable|Grilla configurable]]**
-  Horario de apertura por día (`venues.opening_hours` ya existe y nadie lo usa), duración por cancha respetada en todo el sistema y bloqueos por lluvia, mantenimiento o torneo. Arranca con B1, B2 y B9.
+- [x] **2.1 · [[Obsidian/03 Funcionalidades/Grilla configurable|Grilla configurable]]**
+  Publicada el 08/12/2026 con horario de apertura por día, duración por cancha y bloqueos. El panel y el flujo público usan la misma disponibilidad.
 
 - [ ] **2.2 · [[Obsidian/03 Funcionalidades/Turnos fijos|Turnos fijos]]**
   El equipo que juega todos los martes a las 21. Es el grueso de la facturación de una cancha y lo primero que un canchero pregunta. Depende de 2.1.
 
-- [ ] **2.3 · Calendario semanal**
-  Hoy el calendario es de un día. El canchero piensa en semanas: ver de un vistazo qué huecos quedan.
+- [x] **2.3 · Calendario semanal**
+  El panel muestra la semana completa por defecto y permite cambiar a la vista diaria.
 
 - [ ] **2.4 · Revisar la carga de tarifas**
   `pricing_rules` ya permite precio por franja y día. Falta comprobar que cargar una semana entera no sea tedioso: copiar un día a otro, aplicar a todas las canchas.
