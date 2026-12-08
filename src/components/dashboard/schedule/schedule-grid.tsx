@@ -1,7 +1,12 @@
 import { formatBookingDate } from '@/lib/utils/dates'
 import { clockRange, type ScheduleSlot } from '@/lib/booking/schedule'
 import { bookingStatusLabel } from '@/lib/booking/statusLabels'
+import { dayOfWeekFromIsoDate } from '@/lib/utils/scheduleHours'
+import type { Database } from '@/types/database'
+import { FixedTurnOccurrence } from './fixed-turns'
 import { FreeSlotButton } from './manual-booking-modal'
+
+type FixedTurn = Database['public']['Tables']['fixed_court_turns']['Row']
 
 interface Court {
   id: string
@@ -24,13 +29,17 @@ function CourtDay({
   court,
   slots,
   bookings,
+  fixedTurns,
 }: {
   date: string
   court: Court
   slots: ScheduleSlot[]
   bookings: GridBooking[]
+  fixedTurns: FixedTurn[]
 }) {
-  if (!slots.length && !bookings.length) return <p className="text-sm text-muted-foreground">Cerrado</p>
+  if (!slots.length && !bookings.length && !fixedTurns.length) {
+    return <p className="text-sm text-muted-foreground">Cerrado</p>
+  }
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1">
@@ -57,6 +66,7 @@ function CourtDay({
           {b.payment_status === 'paid' ? ' · Pagado' : ''}
         </p>
       ))}
+      {fixedTurns.map((turn) => <FixedTurnOccurrence key={turn.id} turn={turn} date={date} />)}
     </div>
   )
 }
@@ -65,11 +75,13 @@ export function ScheduleGrid({
   courts,
   slots,
   bookings,
+  fixedTurns,
 }: {
   dates: string[]
   courts: Court[]
   slots: ScheduleSlot[]
   bookings: GridBooking[]
+  fixedTurns: FixedTurn[]
 }) {
   if (!courts.length) return <p>Agregá una cancha para ver el calendario.</p>
   return (
@@ -102,6 +114,13 @@ export function ScheduleGrid({
                     court={c}
                     slots={slots.filter((s) => s.slot_date === date && s.court_id === c.id)}
                     bookings={bookings.filter((b) => b.booking_date === date && b.court_id === c.id)}
+                    fixedTurns={fixedTurns.filter((turn) =>
+                      turn.court_id === c.id &&
+                      date >= turn.starts_on &&
+                      (!turn.ends_on || date <= turn.ends_on) &&
+                      dayOfWeekFromIsoDate(date) === dayOfWeekFromIsoDate(turn.starts_on) &&
+                      !turn.skipped_on.includes(date)
+                    )}
                   />
                 </td>
               ))}

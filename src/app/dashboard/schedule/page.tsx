@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { addDays, isIsoDate, todayArgentina } from '@/lib/utils/dates'
 import { dayOfWeekFromIsoDate } from '@/lib/utils/scheduleHours'
 import { CourtBlocks } from '@/components/dashboard/schedule/court-blocks'
+import { FixedTurns } from '@/components/dashboard/schedule/fixed-turns'
 import { ManualBookingProvider, NewBookingButton } from '@/components/dashboard/schedule/manual-booking-modal'
 import { ScheduleGrid } from '@/components/dashboard/schedule/schedule-grid'
 import { ScheduleNavigation } from '@/components/dashboard/schedule/schedule-navigation'
@@ -28,13 +29,14 @@ export default async function SchedulePage({
   if (venueError) throw venueError
   const venue = venues?.[0]
   if (!venue) redirect('/dashboard')
-  const date = isIsoDate(searchParams.date) ? searchParams.date : todayArgentina()
+  const today = todayArgentina()
+  const date = isIsoDate(searchParams.date) ? searchParams.date : today
   const weekly = searchParams.view !== 'day'
   const start = weekly ? addDays(date, -((dayOfWeekFromIsoDate(date) + 6) % 7)) : date
   const dates = Array.from({ length: weekly ? 7 : 1 }, (_, i) => addDays(start, i))
   const until = addDays(start, dates.length)
   const ids = venue.courts.map((c) => c.id)
-  const [schedule, appointments, prices, blocks, refunds] = await Promise.all([
+  const [schedule, appointments, prices, blocks, refunds, fixedTurns] = await Promise.all([
     db.rpc('get_schedule_slots', { p_venue_id: venue.id, p_date: start, p_days: dates.length }),
     db
       .from('bookings')
@@ -60,8 +62,15 @@ export default async function SchedulePage({
       .eq('cancelled_reason', 'venue_rain')
       .in('payment_status', ['paid', 'awaiting_verification'])
       .order('booking_date'),
+    db
+      .from('fixed_court_turns')
+      .select('*')
+      .in('court_id', ids)
+      .or(`ends_on.is.null,ends_on.gte.${start < today ? start : today}`)
+      .order('starts_on')
+      .order('start_time'),
   ])
-  for (const result of [schedule, appointments, prices, blocks, refunds]) if (result.error) throw result.error
+  for (const result of [schedule, appointments, prices, blocks, refunds, fixedTurns]) if (result.error) throw result.error
   const rows = appointments.data ?? []
   const contacts = rows.length
     ? await db
@@ -103,8 +112,15 @@ export default async function SchedulePage({
           <ScheduleNavigation currentDate={date} weekly={weekly} />
         </div>
         <CourtBlocks courts={venue.courts} blocks={blocks.data ?? []} date={date} />
+        <FixedTurns courts={venue.courts} turns={fixedTurns.data ?? []} date={date} />
         <RainRefunds bookings={refunds.data ?? []} courts={venue.courts} />
-        <ScheduleGrid dates={dates} courts={venue.courts} slots={schedule.data ?? []} bookings={bookings} />
+        <ScheduleGrid
+          dates={dates}
+          courts={venue.courts}
+          slots={schedule.data ?? []}
+          bookings={bookings}
+          fixedTurns={fixedTurns.data ?? []}
+        />
       </div>
     </ManualBookingProvider>
   )

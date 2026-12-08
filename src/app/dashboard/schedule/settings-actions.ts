@@ -90,7 +90,9 @@ export async function addCourtBlock(data: FormData) {
     p_reason: reason,
     p_confirm_rain: data.has('rain'),
   })
-  if (error?.code === '23P01') return { error: 'El rango coincide con una reserva o un bloqueo existente.' }
+  if (error?.code === '23P01') {
+    return { error: 'El rango coincide con una reserva, un bloqueo u otro turno fijo. Para bloquear una fecha de un turno fijo, salteala primero en el calendario.' }
+  }
   if (error) return { error: 'No se pudo bloquear ese rango. Revisá las fechas y las reservas en curso.' }
   refreshSchedule()
   revalidatePath('/dashboard/bookings')

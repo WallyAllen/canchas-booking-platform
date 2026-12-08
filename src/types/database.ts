@@ -9,6 +9,42 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      fixed_court_turns: {
+        Row: {
+          cancelled_at: string | null
+          client_name: string
+          court_id: string
+          duration_minutes: number
+          ends_on: string | null
+          id: string
+          price: number
+          skipped_on: string[]
+          start_time: string
+          starts_on: string
+        }
+        Insert: {
+          cancelled_at?: string | null
+          client_name: string
+          court_id: string
+          duration_minutes: number
+          ends_on?: string | null
+          id?: string
+          price: number
+          skipped_on?: string[]
+          start_time: string
+          starts_on: string
+        }
+        Update: Partial<Database['public']['Tables']['fixed_court_turns']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: 'fixed_court_turns_court_id_fkey'
+            columns: ['court_id']
+            isOneToOne: false
+            referencedRelation: 'courts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       "court_calendar_entries": {
           Row: {
               "booking_id": string | null;
@@ -927,6 +963,21 @@ export interface Database {
       }
     }
     Functions: {
+      create_fixed_court_turn: {
+        Args: {
+          p_court: string
+          p_end?: string
+          p_name: string
+          p_price: number
+          p_start: string
+          p_time: string
+        }
+        Returns: undefined
+      }
+      change_fixed_court_turn: {
+        Args: { p_skip?: string; p_turn: string }
+        Returns: undefined
+      }
       "add_court_block": {
           Args: {
               "p_confirm_rain": boolean;
