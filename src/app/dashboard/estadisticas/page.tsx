@@ -26,7 +26,7 @@ export default async function StatisticsPage({ searchParams }: {
   const counts = slots?.data ?? []
   const hours = Array.from(new Set(counts.map((s) => s.hour_start)))
   const bySlot = new Map(counts.map((s) => [`${s.court_id}-${s.hour_start}`, s]))
-  const gross = cashTotals((cash?.data ?? []).filter((e) => e.kind === 'balance' || e.kind === 'deposit'))
+  const gross = cashTotals((cash?.data ?? []).filter((e) => ['balance', 'deposit', 'buffet_sale'].includes(e.kind)))
   const net = cashTotals(cash?.data ?? [])
   const frequent = (activity?.data ?? []).filter((row) => row.client && row.visits > 0)
 

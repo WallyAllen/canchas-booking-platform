@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Loader2, ArrowRight } from "lucide-react"
 import Link from "next/link"
 
-export function ProfilePageClient() {
+export function ProfilePageClient({ hasFrontDesk = false }: { hasFrontDesk?: boolean }) {
   const { user, profile, isLoading, signOut } = useUser()
   const router = useRouter()
   const supabase = createClient()
@@ -103,6 +103,7 @@ export function ProfilePageClient() {
 
   return (
     <div className="container mx-auto max-w-4xl py-10 px-4 space-y-8">
+      {hasFrontDesk && <Button variant="outline" render={<Link href="/dashboard/mostrador" />}>Abrir Mostrador</Button>}
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Mi Perfil</h1>
         <p className="text-muted-foreground mt-2">Gestioná tus datos personales y configuración.</p>

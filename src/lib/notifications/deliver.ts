@@ -8,6 +8,7 @@ import {
   type SlotReleaseEmail,
 } from './email'
 import type { Booking, Profile, Venue } from '@/types/domain'
+import { deliverFrontDeskPush } from './frontDeskPush'
 
 export type NotificationEvent =
   | 'booking_confirmed'
@@ -16,6 +17,7 @@ export type NotificationEvent =
   | 'welcome'
   | 'announcement'
   | 'slot_released'
+  | 'front_desk_push'
 
 export interface NotificationPayload {
   user?: Profile & { email?: string | null; phone?: string | null }
@@ -26,6 +28,7 @@ export interface NotificationPayload {
   subject?: string
   message?: string
   slotRelease?: SlotReleaseEmail
+  frontDeskPush?: { event: string; device: string }
 }
 
 /**
@@ -39,6 +42,10 @@ export interface NotificationPayload {
  */
 export async function deliver(event: NotificationEvent, data: NotificationPayload, outboxId?: string) {
   switch (event) {
+    case 'front_desk_push':
+      if (!data.frontDeskPush) throw new Error('front_desk_push sin evento o dispositivo')
+      await deliverFrontDeskPush(data.frontDeskPush.event, data.frontDeskPush.device)
+      return
     case 'welcome':
       if (!data.user) throw new Error('welcome sin user')
       await sendWelcomeEmail(data.user)

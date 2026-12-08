@@ -20,7 +20,8 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) {
       const loginUrl = request.nextUrl.clone()
       loginUrl.pathname = '/login'
-      loginUrl.searchParams.set('redirect_to', pathname)
+      loginUrl.search = ''
+      loginUrl.searchParams.set('next', pathname + request.nextUrl.search)
       return NextResponse.redirect(loginUrl)
     }
     return supabaseResponse
@@ -59,7 +60,8 @@ export async function middleware(request: NextRequest) {
     // URL rewrite/redirect to login
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/login'
-    loginUrl.searchParams.set('redirect_to', pathname)
+    loginUrl.search = ''
+    loginUrl.searchParams.set('next', pathname + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
   }
 
@@ -122,6 +124,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - images, public folder files
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|front-desk\\.webmanifest$|dashboard/front-desk-sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

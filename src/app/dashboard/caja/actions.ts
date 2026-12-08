@@ -41,7 +41,7 @@ export async function writeCash(data: FormData) {
     console.error('writeCash', error.code)
     return { error: 'No se pudo registrar el movimiento. Volvé a intentar.' }
   }
-  for (const path of ['', '/caja', '/schedule', '/bookings', '/clientes', '/estadisticas']) {
+  for (const path of ['', '/caja', '/schedule', '/bookings', '/clientes', '/estadisticas', '/mostrador']) {
     revalidatePath('/dashboard' + path)
   }
   return {}
@@ -59,5 +59,6 @@ export async function closeCash(data: FormData) {
     return { error: 'No se pudo cerrar la caja. Volvé a intentar.' }
   }
   revalidatePath('/dashboard/caja')
+  revalidatePath('/dashboard/mostrador')
   return {}
 }

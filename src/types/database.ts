@@ -9,6 +9,12 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      venue_buffet_products: {
+        Row: { id: string; venue_id: string; name: string; unit_price: number; stock: number; active: boolean }
+        Insert: { id?: string; venue_id: string; name: string; unit_price: number; stock?: number; active?: boolean }
+        Update: Partial<Database['public']['Tables']['venue_buffet_products']['Insert']>
+        Relationships: []
+      }
       slot_waitlist: {
         Row: {
           court_id: string
@@ -1163,6 +1169,46 @@ export interface Database {
       }
     }
     Functions: {
+      set_front_desk_push: {
+        Args: { p_endpoint: string; p_p256dh?: string; p_auth?: string }
+        Returns: undefined
+      }
+      front_desk_push_enabled: {
+        Args: { p_endpoint: string }
+        Returns: boolean
+      }
+      front_desk_venues: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string; is_owner: boolean }[]
+      }
+      front_desk_cash_open: {
+        Args: { p_venue: string }
+        Returns: boolean
+      }
+      front_desk_team: {
+        Args: { p_venue: string }
+        Returns: { user_id: string; email: string }[]
+      }
+      set_venue_staff: {
+        Args: { p_venue: string; p_email?: string; p_remove?: string }
+        Returns: undefined
+      }
+      front_desk_slots: {
+        Args: { p_venue: string; p_day: string }
+        Returns: { court_id: string; court_name: string; start_time: string; end_time: string }[]
+      }
+      front_desk_book: {
+        Args: { p_venue: string; p_court: string; p_day: string; p_time: string; p_customer: string; p_price: number }
+        Returns: undefined
+      }
+      save_buffet_product: {
+        Args: { p_venue: string; p_name: string; p_price: number; p_delta: number; p_active: boolean; p_product?: string; p_expected_stock?: number }
+        Returns: undefined
+      }
+      sell_buffet_product: {
+        Args: { p_venue: string; p_product: string; p_quantity: number; p_method: string; p_unit_price: number; p_day: string; p_request: string }
+        Returns: undefined
+      }
       venue_player_contacts: {
         Args: { p_venue: string; p_query?: string; p_player?: string }
         Returns: { player_id: string; full_name: string | null; phone: string | null }[]

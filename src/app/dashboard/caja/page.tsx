@@ -29,7 +29,7 @@ export default async function CashPage({ searchParams }: {
   ])
   for (const result of [turns, entries, closing, currentClosing, refunds, account]) if (result.error) throw result.error
   const ledger = entries.data ?? []
-  const ids = ledger.filter((e) => ['balance', 'expense', 'debt', 'refund'].includes(e.kind)).map((e) => e.id)
+  const ids = ledger.filter((e) => ['balance', 'expense', 'debt', 'refund', 'buffet_sale'].includes(e.kind)).map((e) => e.id)
   const reversals = ids.length
     ? await db.from('venue_cash_entries').select('reverses').eq('venue_id', venue.id).in('reverses', ids)
     : { data: [], error: null }

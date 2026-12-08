@@ -39,6 +39,7 @@ export async function GET(request: Request) {
     .from('notification_outbox')
     .select('id, event, payload, attempts')
     .eq('status', 'pending')
+    .neq('event', 'front_desk_push')
     .lte('next_attempt_at', new Date().toISOString())
     .order('next_attempt_at', { ascending: true })
     .limit(LOTE)

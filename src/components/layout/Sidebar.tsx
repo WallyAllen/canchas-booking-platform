@@ -14,6 +14,7 @@ import {
   Wallet,
   Users,
   BarChart3,
+  Store,
 } from "lucide-react"
 
 const sidebarItems = [
@@ -21,6 +22,7 @@ const sidebarItems = [
   { name: "Mis Canchas", href: "/dashboard/courts", icon: MapPin },
   { name: "Reservas", href: "/dashboard/bookings", icon: CalendarDays },
   { name: "Calendario", href: "/dashboard/schedule", icon: Calendar },
+  { name: "Mostrador", href: "/dashboard/mostrador", icon: Store },
   { name: "Caja", href: "/dashboard/caja", icon: Wallet },
   { name: "Clientes", href: "/dashboard/clientes", icon: Users },
   { name: "Estadísticas", href: "/dashboard/estadisticas", icon: BarChart3 },
@@ -29,7 +31,7 @@ const sidebarItems = [
   { name: "Perfil del Predio", href: "/dashboard/venue", icon: Settings },
 ]
 
-export function Sidebar() {
+export function Sidebar({ staffOnly = false }: { staffOnly?: boolean }) {
   const pathname = usePathname()
 
   return (
@@ -38,7 +40,7 @@ export function Sidebar() {
         <h2 className="text-lg font-semibold tracking-tight">Panel de Cancha</h2>
         <p className="text-sm text-muted-foreground">Gestión de complejo</p>
       </div>
-      {sidebarItems.map((item) => {
+      {sidebarItems.filter((item) => !staffOnly || item.href === '/dashboard/mostrador').map((item) => {
         const Icon = item.icon
         // Para rutas hijas como /dashboard/courts/new
         const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname?.startsWith(`${item.href}/`))

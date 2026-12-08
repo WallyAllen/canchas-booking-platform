@@ -23,6 +23,9 @@ export default async function DashboardOverview() {
   const venue = venues && venues.length > 0 ? venues[0] : null
 
   if (!venue) {
+    const desk = await supabase.rpc('front_desk_venues')
+    if (desk.error) throw desk.error
+    if (desk.data.length) redirect('/dashboard/mostrador')
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
