@@ -26,6 +26,9 @@ export async function deliverFrontDeskPush(event: string, device: string) {
   if (error) throw new Error(`Error consultando el dispositivo push (${error.code})`)
   if (!data) return
   const subscription = deviceSchema.parse(data)
+  const venueEvent = await db.from('venue_live_events').select('venue_id').eq('id', event).maybeSingle()
+  if (venueEvent.error) throw new Error(`Error consultando el complejo del aviso (${venueEvent.error.code})`)
+  if (!venueEvent.data) return
   if (!isPushEndpoint(subscription.endpoint)) return
 
   const { WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, WEB_PUSH_SUBJECT } = process.env
@@ -41,7 +44,7 @@ export async function deliverFrontDeskPush(event: string, device: string) {
     await sendNotification({
       endpoint: subscription.endpoint,
       keys: { p256dh: subscription.p256dh, auth: subscription.auth_key },
-    }, JSON.stringify({ body: messages[subscription.kind], tag: event }), {
+    }, JSON.stringify({ body: messages[subscription.kind], tag: event, venueId: venueEvent.data.venue_id }), {
       vapidDetails: { subject: WEB_PUSH_SUBJECT, publicKey: WEB_PUSH_PUBLIC_KEY, privateKey: WEB_PUSH_PRIVATE_KEY },
       TTL: 600, timeout: 3000,
     })

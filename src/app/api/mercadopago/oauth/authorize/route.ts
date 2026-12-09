@@ -1,3 +1,4 @@
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import {
@@ -13,10 +14,6 @@ export async function GET(request: Request) {
 
   if (!venueId) {
     return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=missing_venue`)
-  }
-
-  if (process.env.NODE_ENV === 'production' && !isMercadoPagoOAuthConfigured()) {
-    return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=not_configured`)
   }
 
   const supabase = await createClient()
@@ -38,6 +35,9 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=forbidden`)
   }
 
+  if (process.env.NODE_ENV === 'production' && !isMercadoPagoOAuthConfigured()) {
+    return NextResponse.redirect(`${baseUrl}${complexHref(venue.id, 'venue')}?mp_error=not_configured`)
+  }
   const state = createOAuthState(venue.id, user.id)
   const authorizeUrl = buildMercadoPagoAuthorizeUrl(state)
 

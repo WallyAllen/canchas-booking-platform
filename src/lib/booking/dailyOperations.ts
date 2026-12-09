@@ -1,5 +1,5 @@
 import { cache } from 'react'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 export const CASH_METHODS = {
@@ -22,7 +22,7 @@ export function cashTotals(entries: { method: string | null; amount: number }[])
   return cents
 }
 
-export const operationVenue = cache(async (id?: string) => {
+export const operationVenue = cache(async (id: string) => {
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   if (!user) redirect('/login?next=/dashboard')
@@ -32,7 +32,7 @@ export const operationVenue = cache(async (id?: string) => {
     .order('created_at')
     .order('id')
   if (error) throw error
-  const venue = id ? venues.find((v) => v.id === id) : venues[0]
-  if (!venue) redirect('/dashboard')
+  const venue = venues.find((v) => v.id === id)
+  if (!venue) notFound()
   return { db, venue, venues }
 })

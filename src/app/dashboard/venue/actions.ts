@@ -63,7 +63,7 @@ export async function updateVenueProfile(formData: FormData) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/venue")
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function updateVenuePaymentSettings(formData: FormData) {
@@ -96,7 +96,7 @@ export async function updateVenuePaymentSettings(formData: FormData) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/venue")
+  revalidatePath('/dashboard', 'layout')
 }
 
 /**
@@ -146,7 +146,7 @@ export async function updateVenueTransferDetails(formData: FormData) {
     throw new Error("No se pudieron guardar los datos de transferencia")
   }
 
-  revalidatePath("/dashboard/venue")
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function disconnectVenueMercadoPago(venueId: string) {
@@ -164,5 +164,5 @@ export async function disconnectVenueMercadoPago(venueId: string) {
   }
 
   await disconnectVenueMp(venueId)
-  revalidatePath("/dashboard/venue")
+  revalidatePath('/dashboard', 'layout')
 }

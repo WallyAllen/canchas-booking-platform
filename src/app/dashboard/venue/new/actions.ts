@@ -5,7 +5,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { VENUE_B2B_AGREEMENT } from "@/lib/legal/identity"
 import { clientIpFrom } from "@/lib/legal/record-consent"
 
-export async function createVenueWithAgreement(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function createVenueWithAgreement(formData: FormData): Promise<{ ok: true; venueId: string } | { ok: false; error: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
@@ -54,7 +54,7 @@ export async function createVenueWithAgreement(formData: FormData): Promise<{ ok
   }
 
   // 2. Crear el complejo con la marca de aceptación del acuerdo B2B
-  const { error: venueError } = await admin.from("venues").insert({
+  const { data: venue, error: venueError } = await admin.from("venues").insert({
     owner_id: user.id,
     name,
     address,
@@ -63,7 +63,7 @@ export async function createVenueWithAgreement(formData: FormData): Promise<{ ok
     longitude: longitude && !Number.isNaN(longitude) ? longitude : null,
     b2b_agreement_accepted_at: now,
     b2b_agreement_version: VENUE_B2B_AGREEMENT.version,
-  })
+  }).select("id").single()
 
   if (venueError) {
     console.error("createVenueWithAgreement: error creando complejo", venueError)
@@ -82,5 +82,5 @@ export async function createVenueWithAgreement(formData: FormData): Promise<{ ok
     console.error("createVenueWithAgreement: no se pudo actualizar rol a venue_admin", roleError)
   }
 
-  return { ok: true }
+  return { ok: true, venueId: venue.id }
 }

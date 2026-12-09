@@ -21,7 +21,7 @@ const changeFields = z.object({
 })
 
 function refreshFixedTurns() {
-  revalidatePath('/dashboard/schedule')
+  revalidatePath('/dashboard', 'layout')
   revalidatePath('/venue/[id]', 'page')
   revalidatePath('/booking/[courtId]', 'page')
 }

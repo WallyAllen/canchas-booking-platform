@@ -33,6 +33,6 @@ export async function replyToVenueReview(
     }
   }
 
-  revalidatePath('/dashboard/reviews')
+  revalidatePath('/dashboard', 'layout')
   return { success: true }
 }

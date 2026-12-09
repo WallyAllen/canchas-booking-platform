@@ -1,3 +1,4 @@
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import {
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   const errorParam = url.searchParams.get('error')
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || url.origin
 
-  if (errorParam || !code || !state) {
+  if (!state) {
     return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=cancelled`)
   }
 
@@ -41,12 +42,17 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=forbidden`)
   }
 
+  const profile = complexHref(venue.id, 'venue')
+  if (errorParam || !code) {
+    return NextResponse.redirect(`${baseUrl}${profile}?mp_error=cancelled`)
+  }
+
   try {
     const tokens = await exchangeCodeForTokens(code)
     await saveVenueMpCredentials(venue.id, tokens)
-    return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp=connected`)
+    return NextResponse.redirect(`${baseUrl}${profile}?mp=connected`)
   } catch (err) {
     console.error('Error vinculando Mercado Pago en callback:', err)
-    return NextResponse.redirect(`${baseUrl}/dashboard/venue?mp_error=token_exchange_failed`)
+    return NextResponse.redirect(`${baseUrl}${profile}?mp_error=token_exchange_failed`)
   }
 }

@@ -8,9 +8,7 @@ import { dispatchSlotReleaseEmails } from '@/lib/notifications/outbox'
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const timestamp = z.string().regex(/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/)
 function refreshSchedule() {
-  revalidatePath('/dashboard/schedule')
-  revalidatePath('/dashboard/venue')
-  revalidatePath('/dashboard/courts')
+  revalidatePath('/dashboard', 'layout')
   revalidatePath('/venue/[id]', 'page')
 }
 
@@ -96,7 +94,7 @@ export async function addCourtBlock(data: FormData) {
   }
   if (error) return { error: 'No se pudo bloquear ese rango. Revisá las fechas y las reservas en curso.' }
   refreshSchedule()
-  revalidatePath('/dashboard/bookings')
+  revalidatePath('/dashboard', 'layout')
   return {}
 }
 
@@ -139,7 +137,6 @@ export async function closeRainRefund(data: FormData) {
     .select('id')
     .maybeSingle()
   if (!saved || error) return { error: 'No se pudo registrar la devolución.' }
-  revalidatePath('/dashboard/schedule')
-  revalidatePath('/dashboard/bookings')
+  revalidatePath('/dashboard', 'layout')
   return {}
 }

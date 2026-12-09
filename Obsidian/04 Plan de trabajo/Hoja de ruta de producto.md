@@ -53,17 +53,9 @@ Son todos del lado del complejo. Ninguno rompe el build, y varios hacen que el c
   > [!warning] El flujo público también guarda `end_time: '23:59:00'`
   > Está en `create-pending-booking.ts:91`, en zona sensible. Hay que corregirlo, y corregir las reservas existentes, antes de la restricción de B2. Si no, todas las reservas del día se solapan y la segunda de cada cancha se rechaza.
 
-- [ ] **B4 · Las reservas manuales nunca se completan**
-  Se crean con `payment_status: "pending"` y el cron de la `023` solo completa las que están `paid`. Quedan «confirmadas» para siempre y ensucian las métricas.
-  *`schedule/actions.ts` · migración `023`*
-  **Listo cuando:** al cargar o al cobrar un turno manual se puede marcar como cobrado. Se resuelve del todo con la [[Obsidian/03 Funcionalidades/Caja y cobro en el lugar|caja]].
-  > [!danger] Primero, que el dueño no pueda reseñar su propio complejo — `zona sensible`
-  > La reserva manual se guarda con `user_id` del dueño. Si queda `paid`, el cron de la `023` la completa, y la policy de INSERT de `reviews` (`024`) no excluye al dueño: podría dejar una reseña por cada turno manual cobrado, y `review-section.tsx` hasta le muestra el formulario. Por la API ya es posible hoy, porque `protect_booking_fields` le deja cambiar `status` y `payment_status` de las reservas de su complejo.
-  > **Arreglo:** una policy de INSERT en `reviews` que excluya al dueño del complejo (`NOT EXISTS` sobre `venues` con `owner_id = auth.uid()` e `id = reviews.venue_id`). Va en la rama de zona sensible junto con B2, con un test de integración: el dueño no puede reseñar su complejo y un jugador con reserva completada sí.
-  > **Revisar en la base real** si ya hay reseñas de dueños sobre sus complejos, con la CLI y `--db-url`: el MCP de Supabase apunta a otro proyecto ([[docs/ai-memory/supabase-mcp-wrong-project]]). Consulta: `select count(*) from reviews r join venues v on v.id = r.venue_id where v.owner_id = r.user_id;`
-  > **Después**, en `fix/etapa-0-panel`: la casilla «Ya está cobrado» en la reserva manual.
-  > La conciliación de la `032` no ve una reserva `paid` sin pago de Mercado Pago: solo se alimenta del webhook cuando llega un pago sin reserva.
-  > La 032 no lo bloquea; solo falta la policy de reviews.
+- [x] **B4 · Completar una reserva manual al cobrarla** · migración `053`
+  Desde Caja, registrar el cobro de un turno manual pasado lo pasa a `completed`. La policy de reseñas exige una reserva completada de plataforma y excluye al dueño del complejo. El 08/12/2026 se verificaron 0 autorreseñas en producción.
+  La conciliación `032` registra pagos de Mercado Pago sin reserva. Los cobros presenciales quedan en Caja.
 
 - [x] **B5 · El «hoy» del panel está en UTC** · hecho en `c1cd03a`, `1197171` y `23252c3` (rama `fix/etapa-0-panel`)
   `new Date().toISOString().split('T')[0]` da la fecha de Greenwich. Desde las 21 h de Argentina, el resumen y el calendario muestran el día siguiente. Es la misma familia que el bug del 1.1.
@@ -88,19 +80,17 @@ Son todos del lado del complejo. Ninguno rompe el build, y varios hacen que el c
   **Resuelto:** las etiquetas viven en `src/lib/booking/statusLabels.ts` y las usan el resumen y el listado. Era peor de lo anotado: el listado rotulaba «No Show» a toda reserva `pending`, y el calendario del listado mostraba «Pend.» para una reserva reembolsada.
   **Queda afuera del panel:** «Mis reservas» del jugador tiene su propio mapa, con «No-show», en `src/app/(main)/bookings/page.tsx:69`. Se puede pasar a `statusLabels.ts`.
 
-- [ ] **B8 · El panel solo ve el primer complejo**
-  Resumen y calendario toman `venues[0]`. Un dueño con dos predios no puede manejar el segundo.
-  **Depende de:** la decisión «¿un dueño, varios complejos?» en [[Obsidian/06 Decisiones/Decisiones#Abiertas|Decisiones]].
+- [x] **B8 · Panel para varios complejos por dueño** · verificado en local el 09/12/2026.
+  Cada complejo tiene una URL propia en el panel. El selector conserva la sección y recuerda el último complejo visitado. El servidor comprueba el acceso al predio y limita al empleado a Mostrador.
+  Se recorrieron las 11 vistas con dos predios y se verificó que un empleado asignado a uno solo no puede entrar a Caja ni a otro predio. Queda pendiente validar el retorno de Mercado Pago con el proveedor.
 
 - [x] **B9 · Las celdas vacías del calendario no hacen nada** · hecho en `e0541b8` (rama `fix/etapa-0-panel`)
   Tienen `cursor-pointer` y cambian de color al pasar el mouse, pero no tienen acción.
   **Listo cuando:** clic en una celda libre abre la reserva manual con cancha y hora cargadas.
   **Resuelto:** una celda libre es un `<button>` con `aria-label` («Cargar turno en <cancha> a las HH:00») y foco visible, y una ocupada no tiene acción. Ocupada quiere decir que hay una reserva vigente que empieza a esa hora; una cancelada libera la celda, como el índice de la `008`. Un turno de 90 minutos todavía no marca la celda siguiente: eso llega con B2.
 
-- [ ] **B10 · El cobro puede no aplicar la promo** — `zona sensible`
-  El cobro público toma `rules[0]` sin orden: la promo puede no aplicarse y el precio cobrado puede diferir del mostrado. `saveOffers` guarda una tarifa base de todo el día y las promos encima, así que un mismo horario tiene dos filas, y sin `order` no hay garantía de cuál viene primero. Además la consulta toma el fin de la franja como inclusivo, mientras que la grilla lo toma como exclusivo.
-  *`src/lib/booking/create-pending-booking.ts:58-75`*
-  **Listo cuando:** `create-pending-booking` usa `resolvePrice()` de `src/lib/booking/resolvePrice.ts`, con un test que cubra base más promo en los dos órdenes.
+- [x] **B10 · El cobro puede no aplicar la promo** · el flujo público usa `resolvePrice()`
+  Los tests del resolver cubren la tarifa base y la promo en ambos órdenes. La prueba de cobro con Mercado Pago sandbox sigue pendiente.
 
 - [x] **B11 · El toast de error quedaba debajo del modal** · hecho en `e4ae4d0` (rama `fix/etapa-0-panel`). Encontrado al probar B3: viewport de toasts y fondo del diálogo en `z-50`; el toast pasa a `z-[100]`.
 - [x] **B12 · La grilla ancha estiraba toda la página** · hecho en `095ec1b` (rama `fix/etapa-0-panel`). Encontrado al probar B1: el `<main>` del panel no tenía `min-w-0` y en 1024 px dejaba las flechas y «Nuevo Turno» fuera de pantalla.

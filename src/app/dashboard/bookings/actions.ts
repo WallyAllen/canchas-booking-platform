@@ -48,11 +48,7 @@ export async function updateBookingStatus(bookingId: string, status: 'confirmed'
   if (!data) throw new Error("La reserva cambió. Actualizá la página.")
   if (status === 'cancelled') dispatchSlotReleaseEmails(booking.court_id)
 
-  revalidatePath("/dashboard/bookings")
-  revalidatePath("/dashboard/schedule")
-  revalidatePath("/dashboard/clientes")
-  revalidatePath("/dashboard/caja")
-  revalidatePath("/dashboard/estadisticas")
+  revalidatePath('/dashboard', 'layout')
 }
 
 /**
@@ -94,10 +90,7 @@ export async function confirmTransferPayment(bookingId: string) {
     await avisarPorChat(booking, mensajeReservaConfirmada(booking))
   }
 
-  revalidatePath("/dashboard/bookings")
-  revalidatePath("/dashboard/schedule")
-  revalidatePath("/dashboard/caja")
-  revalidatePath("/dashboard")
+  revalidatePath('/dashboard', 'layout')
   revalidatePath("/bookings")
 }
 
@@ -131,7 +124,6 @@ export async function rejectTransferPayment(bookingId: string) {
     await avisarPorChat(booking, mensajeTransferenciaRechazada(booking))
   }
 
-  revalidatePath("/dashboard/bookings")
-  revalidatePath("/dashboard/schedule")
+  revalidatePath('/dashboard', 'layout')
   revalidatePath("/bookings")
 }

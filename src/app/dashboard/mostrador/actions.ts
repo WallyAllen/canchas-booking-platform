@@ -67,8 +67,6 @@ export async function updateFrontDesk(data: FormData): Promise<{ error?: string 
     console.error('Mostrador', entry.operation, error.code)
     return { error: 'No se pudo guardar. Volvé a intentar.' }
   }
-  for (const path of ['', '/mostrador', '/schedule', '/bookings', '/caja', '/estadisticas']) {
-    revalidatePath('/dashboard' + path)
-  }
+  revalidatePath('/dashboard', 'layout')
   return {}
 }

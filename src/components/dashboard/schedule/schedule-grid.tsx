@@ -1,3 +1,4 @@
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import Link from 'next/link'
 import { formatBookingDate } from '@/lib/utils/dates'
 import { clockRange, type ScheduleSlot } from '@/lib/booking/schedule'
@@ -69,12 +70,12 @@ function CourtDay({
         <div key={b.id} className="rounded border-l-2 border-primary bg-muted/40 px-2 py-1 text-xs">
           <p><strong>{clockRange(b.start_time, b.end_time)}</strong> {b.name} · {bookingStatusLabel(b.status)}</p>
           {date <= today && ['confirmed', 'completed', 'no_show'].some((status) => status === b.status) && (
-            <Link className="inline-block py-1 text-primary underline" href={`/dashboard/caja?venue=${venueId}&date=${date}&turn=${b.id}#${b.id}`}>Ver saldo en caja</Link>
+            <Link className="inline-block py-1 text-primary underline" href={`${complexHref(venueId, 'caja')}?date=${date}&turn=${b.id}#${b.id}`}>Ver saldo en caja</Link>
           )}
         </div>
       ))}
       {fixedTurns.map((turn) => <FixedTurnOccurrence key={turn.id} turn={turn} date={date}
-        cashHref={date <= today ? `/dashboard/caja?venue=${venueId}&date=${date}&turn=${turn.id}#${turn.id}` : undefined} />)}
+        cashHref={date <= today ? `${complexHref(venueId, 'caja')}?date=${date}&turn=${turn.id}#${turn.id}` : undefined} />)}
     </div>
   )
 }

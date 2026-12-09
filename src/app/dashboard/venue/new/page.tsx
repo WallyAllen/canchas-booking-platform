@@ -1,5 +1,6 @@
 "use client"
 
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -30,7 +31,7 @@ export default function NewVenuePage() {
 
     const result = await createVenueWithAgreement(formData)
     if (result.ok) {
-      router.push("/dashboard")
+      router.push(complexHref(result.venueId))
       router.refresh()
     } else {
       setErrorMsg(result.error)

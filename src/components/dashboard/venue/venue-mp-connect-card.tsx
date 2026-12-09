@@ -1,5 +1,6 @@
 "use client"
 
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -41,7 +42,7 @@ export function VenueMpConnectCard({
         title: "Mercado Pago desvinculado",
         description: "Tus turnos ahora se cobrarán únicamente por transferencia bancaria.",
       })
-      router.replace("/dashboard/venue")
+      router.replace(complexHref(venueId, "venue"))
       router.refresh()
     } catch (err: unknown) {
       toast({

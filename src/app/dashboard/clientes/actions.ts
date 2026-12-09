@@ -26,7 +26,7 @@ export async function saveClientRecord(data: FormData) {
     console.error('saveClientRecord', error.code)
     return { error: 'No se pudo guardar la ficha. Volvé a intentar.' }
   }
-  revalidatePath('/dashboard/clientes')
+  revalidatePath('/dashboard', 'layout')
   return {}
 }
 
@@ -43,7 +43,6 @@ export async function assignClientTurn(data: FormData) {
     console.error('assignClientTurn', error.code)
     return { error: 'No se pudo vincular el turno. Volvé a intentar.' }
   }
-  revalidatePath('/dashboard/clientes')
-  revalidatePath('/dashboard/estadisticas')
+  revalidatePath('/dashboard', 'layout')
   return {}
 }

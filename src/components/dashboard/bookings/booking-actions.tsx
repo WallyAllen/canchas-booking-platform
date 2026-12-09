@@ -1,5 +1,6 @@
 
 "use client"
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -87,7 +88,7 @@ export function BookingActions({ bookingId, date, status, paymentStatus, venueId
           </DropdownMenuItem>
         )}
         {canCollect && (
-          <DropdownMenuItem render={<Link href={`/dashboard/caja?venue=${venueId}&date=${date}&turn=${bookingId}#${bookingId}`} />}>
+          <DropdownMenuItem render={<Link href={`${complexHref(venueId, 'caja')}?date=${date}&turn=${bookingId}#${bookingId}`} />}>
             <CreditCard className="mr-2 h-4 w-4" />
             Cobrar en caja
           </DropdownMenuItem>

@@ -74,7 +74,7 @@ export async function createCourt(formData: FormData) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/courts")
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function toggleCourtStatus(courtId: string, isActive: boolean) {
@@ -93,7 +93,7 @@ export async function toggleCourtStatus(courtId: string, isActive: boolean) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/courts")
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function updatePricing(courtId: string, formData: FormData) {
@@ -128,7 +128,7 @@ export async function updatePricing(courtId: string, formData: FormData) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/courts")
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function saveOffers(courtId: string, formData: FormData) {
@@ -189,5 +189,5 @@ export async function saveOffers(courtId: string, formData: FormData) {
     throw new Error(error.message)
   }
 
-  revalidatePath("/dashboard/courts")
+  revalidatePath('/dashboard', 'layout')
 }

@@ -77,6 +77,6 @@ export async function createManualBooking(formData: FormData): Promise<ManualBoo
     return { error: "No se pudo guardar la reserva. Probá de nuevo." }
   }
 
-  revalidatePath("/dashboard/schedule")
+  revalidatePath('/dashboard', 'layout')
   return { ok: true }
 }

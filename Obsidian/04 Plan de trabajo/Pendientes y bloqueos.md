@@ -22,8 +22,9 @@ Los **ocho bloqueantes** de [[PLAN-LANZAMIENTO#PORTÓN — los ocho bloqueantes]
 
 ## Verificación técnica pendiente
 
-- [ ] Correr `type-check`, `lint`, `test` y `build` sobre `main` (`7c54f9e`).
-- [ ] Ver qué migraciones están aplicadas en la base real, con `supabase migration list --db-url`.
+- [x] Verificación de `main` (`49fe6c5`) el 08/12/2026. Pasaron type-check, lint, build, 145 tests (4 omitidos) y los cuatro scripts SQL de integración local.
+- [x] Migraciones de producción verificadas con la CLI contra `kgesjcpyvesqgcouorlz`. Coinciden con el repo hasta la `057`.
+- [x] Suspendidas las tres cuentas del seed en producción el 08/12/2026. La consulta posterior confirmó 3 suspendidas y 0 sesiones.
 - [ ] Prueba end-to-end de cobro contra el sandbox de Mercado Pago, que sigue pendiente desde la ronda 2.
 - [ ] Probar `037`–`048` en una rama con preview y `seed.sql` antes de producción.
 - [ ] Confirmar que los textos legales estén subidos al bucket y que el hash coincida.
@@ -33,15 +34,15 @@ Los **ocho bloqueantes** de [[PLAN-LANZAMIENTO#PORTÓN — los ocho bloqueantes]
 Encontrados el 27/11 leyendo el código, sin correr la app. El detalle, con archivo y criterio de listo, está en la [[Obsidian/04 Plan de trabajo/Hoja de ruta de producto#Etapa 0 · Bugs del panel del complejo|etapa 0 de la hoja de ruta]].
 
 - [x] **B1** · El calendario fijo de 16 a 23 h esconde las reservas fuera de ese rango. *Grave* · Hecho en `46e636f` y `095ec1b` (rama `fix/etapa-0-panel`)
-- [ ] **B2** · Con turnos de 90 minutos se pueden pisar dos reservas. *Grave, zona sensible*
+- [x] **B2** · La migración `051` evita solapamientos y está aplicada en producción.
 - [x] **B3** · La reserva manual guarda fin 23:59, propone $15.000 y muestra el cartel de la migración 005 · Hecho en `230fa88` y `e4ae4d0` (rama `fix/etapa-0-panel`)
-- [ ] **B4** · Las reservas manuales nunca pasan a `completed`. Primero va la policy de INSERT de `reviews` que excluye al dueño del complejo, en la rama de B2, con test y revisando si ya hay reseñas de dueños en la base. Después, la casilla «Ya está cobrado» en `fix/etapa-0-panel`. *Zona sensible*
+- [x] **B4** · El cobro de un turno manual pasado lo completa desde Caja (`053`). La policy de reseñas excluye al dueño y las reservas manuales. Consulta de producción del 08/12/2026: 0 autorreseñas.
 - [x] **B5** · El «hoy» del panel está en UTC: desde las 21 h muestra el día siguiente · Hecho en `c1cd03a`, `1197171` y `23252c3` (rama `fix/etapa-0-panel`)
 - [x] **B6** · «Ingresos estimados» suma el total histórico · Hecho en `479fd57` (rama `fix/etapa-0-panel`)
 - [x] **B7** · Estados crudos o en inglés en el panel · Hecho en `a7911f2` (rama `fix/etapa-0-panel`)
-- [ ] **B8** · El panel solo ve el primer complejo del dueño
+- [x] **B8** · Panel por complejo verificado en local con dos predios y un empleado asignado a uno solo. Entrega del 09/12/2026.
 - [x] **B9** · Las celdas vacías del calendario no hacen nada · Hecho en `e0541b8` (rama `fix/etapa-0-panel`)
-- [ ] **B10** · El cobro público toma `rules[0]` sin orden: la promo puede no aplicarse y el precio cobrado puede diferir del mostrado. *Zona sensible*
+- [x] **B10** · El cobro público usa `resolvePrice()`. Sigue pendiente la prueba de cobro completa con Mercado Pago sandbox.
 - [x] **B11** · El toast de error de la reserva manual quedaba debajo del fondo del modal · Hecho en `e4ae4d0` (rama `fix/etapa-0-panel`)
 - [x] **B12** · La grilla ancha del calendario estiraba toda la página del panel · Hecho en `095ec1b` (rama `fix/etapa-0-panel`)
 - [x] **B13** · Las flechas del calendario no tenían nombre accesible · Hecho en `23252c3` (rama `fix/etapa-0-panel`)

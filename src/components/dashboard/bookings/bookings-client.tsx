@@ -1,5 +1,6 @@
 "use client"
 
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { useState, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -70,7 +71,7 @@ export function BookingsClient({ initialBookings, venueId }: BookingsClientProps
 
   return (
     <div className="space-y-4">
-      <Link href="/dashboard/schedule" className="inline-flex rounded-md border px-4 py-2 text-sm font-medium">Ver grilla de horarios</Link>
+      <Link href={complexHref(venueId, 'schedule')} className="inline-flex rounded-md border px-4 py-2 text-sm font-medium">Ver grilla de horarios</Link>
 
         <Card>
           <CardContent className="p-0">
