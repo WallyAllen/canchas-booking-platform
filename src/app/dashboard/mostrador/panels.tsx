@@ -1,69 +1,30 @@
-import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { formatPrice } from '@/lib/utils/currency'
-import { CashForm } from '@/components/dashboard/operations/cash-forms'
 import { FrontDeskAgenda } from '@/components/dashboard/operations/front-desk-agenda'
 import { BuffetProductForm, BuffetSaleForm, FrontDeskTeam } from '@/components/dashboard/operations/front-desk-forms'
 import { VenueShare } from '@/components/dashboard/operations/venue-share'
 
-const cashOpen = cache(async (venue: string) => {
-  const db = await createClient()
-  return db.rpc('front_desk_cash_open', { p_venue: venue })
-})
-
-export async function AgendaPanel({ venue, today, lastDay, day }: {
+export async function AgendaPanel({ venue, today, lastDay, day, isOwner }: {
   venue: string
   today: string
   lastDay: string
   day: string
+  isOwner: boolean
 }) {
   const db = await createClient()
-  const { data, error } = await db.rpc('front_desk_slots', { p_venue: venue, p_day: day })
+  const { data, error } = await db.rpc('front_desk_agenda', { p_venue: venue, p_day: day })
   if (error) {
     console.error('Horarios del mostrador', error.code)
     return <p role="status">No se pudieron cargar los horarios. Volvé a abrir el Mostrador para intentar de nuevo.</p>
   }
-  return <FrontDeskAgenda venue={venue} today={today} lastDay={lastDay} initialDay={day} initialSlots={data} />
-}
-
-export async function BalancesPanel({ venue, today }: { venue: string; today: string }) {
-  const db = await createClient()
-  const [balances, cash, courts] = await Promise.all([
-    db.rpc('cash_turns', { p_venue: venue, p_day: today }),
-    cashOpen(venue),
-    db.from('courts').select('id,name').eq('venue_id', venue),
-  ])
-  const error = balances.error ?? cash.error ?? courts.error
-  if (error) {
-    console.error('Saldos del mostrador', error.code)
-    return <p role="status">No se pudieron cargar los saldos.</p>
-  }
-  const unpaid = (balances.data ?? []).filter(turn => turn.balance > 0)
-  const names = new Map(courts.data?.map(court => [court.id, court.name]))
-  return (
-    <>
-      {!cash.data && <p>La caja de hoy está cerrada.</p>}
-      {unpaid.length === 0 && <p>Sin turnos con saldo pendiente.</p>}
-      {unpaid.length > 0 && <ul className="divide-y">
-        {unpaid.map(turn => (
-          <li key={turn.booking_id ?? turn.fixed_turn_id} className="space-y-2 py-3">
-            <p>{[turn.start_time.slice(0, 5), names.get(turn.court_id), turn.client_name,
-              turn.fixed_turn_id ? 'Turno fijo' : undefined].filter(Boolean).join(' · ')}</p>
-            {cash.data ? <CashForm venue={venue} today={today} kind="balance" booking={turn.booking_id}
-              fixed={turn.fixed_turn_id} occurrence={today} label={`Registrar cobro de ${formatPrice(turn.balance)}`} />
-              : <p className="text-sm">Saldo {formatPrice(turn.balance)}</p>}
-          </li>
-        ))}
-      </ul>}
-    </>
-  )
+  return <FrontDeskAgenda venue={venue} today={today} lastDay={lastDay} initialDay={day} initialSlots={data} isOwner={isOwner} />
 }
 
 export async function BuffetPanel({ venue, today, isOwner }: { venue: string; today: string; isOwner: boolean }) {
   const db = await createClient()
   const [products, cash] = await Promise.all([
     db.from('venue_buffet_products').select('*').eq('venue_id', venue).order('name'),
-    cashOpen(venue),
+    db.rpc('front_desk_cash_open', { p_venue: venue }),
   ])
   const error = products.error ?? cash.error
   if (error) {

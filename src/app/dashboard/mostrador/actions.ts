@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { CASH_METHOD_KEYS } from '@/lib/booking/dailyOperations'
 import { complexHref } from '@/lib/dashboard/venue-paths'
+import { dispatchSlotReleaseEmails } from '@/lib/notifications/outbox'
 import { createClient } from '@/lib/supabase/server'
 import { isIsoDate } from '@/lib/utils/dates'
 
@@ -15,6 +16,7 @@ const operations = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('book'), venue: uuid, day: date,
     slot: z.string().regex(/^[0-9a-f-]{36}\|[0-2]\d:[0-5]\d:[0-5]\d$/i),
     customer: name, price }),
+  z.object({ operation: z.literal('cancel'), venue: uuid, booking: uuid }),
   z.object({ operation: z.literal('addStaff'), venue: uuid, email: z.string().trim().email().max(254) }),
   z.object({ operation: z.literal('removeStaff'), venue: uuid, employee: uuid }),
   z.object({ operation: z.literal('product'), venue: uuid, product: uuid.optional(), name, price,
@@ -39,6 +41,11 @@ export async function updateFrontDesk(data: FormData): Promise<{ error?: string 
           p_venue: entry.venue, p_court: court, p_day: entry.day, p_time: time,
           p_customer: entry.customer, p_price: entry.price,
         })
+      }
+      case 'cancel': {
+        const result = await db.rpc('front_desk_cancel_manual', { p_venue: entry.venue, p_booking: entry.booking })
+        if (result.data) dispatchSlotReleaseEmails(result.data)
+        return result
       }
       case 'addStaff':
         return db.rpc('set_venue_staff', { p_venue: entry.venue, p_email: entry.email })
@@ -69,12 +76,12 @@ export async function updateFrontDesk(data: FormData): Promise<{ error?: string 
     return { error: 'No se pudo guardar. Volvé a intentar.' }
   }
   revalidatePath(complexHref(entry.venue, 'mostrador'))
-  if (entry.operation === 'book') {
+  if (entry.operation === 'book' || entry.operation === 'cancel') {
     revalidatePath(complexHref(entry.venue, 'bookings'))
     revalidatePath(complexHref(entry.venue, 'schedule'))
     revalidatePath(complexHref(entry.venue, 'clientes'))
   }
-  if (entry.operation === 'book' || entry.operation === 'sell') {
+  if (entry.operation === 'book' || entry.operation === 'cancel' || entry.operation === 'sell') {
     revalidatePath(complexHref(entry.venue))
     revalidatePath(complexHref(entry.venue, 'caja'))
     revalidatePath(complexHref(entry.venue, 'estadisticas'))

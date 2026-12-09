@@ -1,16 +1,9 @@
 import { cache } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { CASH_METHOD_KEYS, type CashMethod } from './cashMethods'
 
-export const CASH_METHODS = {
-  cash: 'Efectivo',
-  transfer: 'Transferencia',
-  mercadopago: 'Mercado Pago',
-  card: 'Tarjeta',
-} as const
-
-export type CashMethod = keyof typeof CASH_METHODS
-export const CASH_METHOD_KEYS = ['cash', 'transfer', 'mercadopago', 'card'] as const
+export { CASH_METHOD_KEYS, CASH_METHODS, type CashMethod } from './cashMethods'
 
 export function cashTotals(entries: { method: string | null; amount: number }[]) {
   const cents: Record<CashMethod, number> = { cash: 0, transfer: 0, mercadopago: 0, card: 0 }

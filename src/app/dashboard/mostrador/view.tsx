@@ -4,7 +4,7 @@ import { dashboardVenues } from '@/lib/dashboard/venue-access'
 import { addDays, isIsoDate, todayArgentina } from '@/lib/utils/dates'
 import { FrontDeskApp } from '@/components/dashboard/operations/front-desk-app'
 import { FrontDeskSettingsLink } from '@/components/dashboard/operations/front-desk-settings-link'
-import { AgendaPanel, BalancesPanel, BuffetPanel, SettingsPanel } from './panels'
+import { AgendaPanel, BuffetPanel, SettingsPanel } from './panels'
 
 const section = 'space-y-4 rounded-xl border bg-card p-4 sm:p-6'
 
@@ -29,15 +29,10 @@ export default async function FrontDeskPage({ searchParams }: {
           ? process.env.WEB_PUSH_PUBLIC_KEY : undefined} />
       </header>
       <section className={section} aria-labelledby="desk-booking">
-        <h2 id="desk-booking" className="text-xl font-semibold">Cargar turno</h2>
+        <h2 id="desk-booking" className="text-xl font-semibold">Agenda de turnos</h2>
+        <p className="text-sm text-muted-foreground">Tocá un horario libre para cargar un turno tomado en el predio, por teléfono o por WhatsApp.</p>
         <Suspense fallback={<p role="status">Cargando horarios…</p>}>
-          <AgendaPanel venue={venue.id} today={today} lastDay={lastDay} day={day} />
-        </Suspense>
-      </section>
-      <section className={section} aria-labelledby="desk-balance">
-        <h2 id="desk-balance" className="text-xl font-semibold">Cobrar turnos de hoy</h2>
-        <Suspense fallback={<p role="status">Cargando saldos…</p>}>
-          <BalancesPanel venue={venue.id} today={today} />
+          <AgendaPanel venue={venue.id} today={today} lastDay={lastDay} day={day} isOwner={venue.is_owner} />
         </Suspense>
       </section>
       <section className={section} aria-labelledby="desk-buffet">

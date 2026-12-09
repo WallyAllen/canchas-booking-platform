@@ -1193,6 +1193,26 @@ export interface Database {
         Args: { p_venue: string; p_email?: string; p_remove?: string }
         Returns: undefined
       }
+      front_desk_agenda: {
+        Args: { p_venue: string; p_day: string }
+        Returns: {
+          court_id: string
+          court_name: string
+          starts_at: string | null
+          ends_at: string | null
+          kind: 'free' | 'manual' | 'online' | 'fixed' | 'blocked' | 'closed'
+          booking_id: string | null
+          fixed_turn_id: string | null
+          label: string | null
+          balance: number | null
+          can_collect: boolean
+          can_cancel: boolean
+        }[]
+      }
+      front_desk_cancel_manual: {
+        Args: { p_venue: string; p_booking: string }
+        Returns: string | null
+      }
       front_desk_slots: {
         Args: { p_venue: string; p_day: string }
         Returns: { court_id: string; court_name: string; start_time: string; end_time: string }[]
