@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { TZ } from '@/lib/utils/dates'
 import { Button } from '@/components/ui/button'
+import type { DashboardSection } from '@/lib/dashboard/venue-paths'
 import type { Database } from '@/types/database'
 
 type VenueEvent = Database['public']['Tables']['venue_live_events']['Row']
@@ -14,7 +15,9 @@ const labels: Record<string, string> = {
   message: 'Nuevo mensaje de un jugador',
 }
 
-export function LiveEvents({ venues }: { venues: { id: string; name: string }[] }) {
+const reservationSections: readonly DashboardSection[] = ['', 'bookings', 'schedule', 'mostrador', 'caja', 'clientes', 'estadisticas']
+
+export function LiveEvents({ venues, section }: { venues: { id: string; name: string }[]; section: DashboardSection }) {
   const router = useRouter()
   const [events, setEvents] = useState<VenueEvent[]>([])
   const [connection, setConnection] = useState('Conectando…')
@@ -25,7 +28,10 @@ export function LiveEvents({ venues }: { venues: { id: string; name: string }[] 
   const notifications = useRef(false)
   const enabled = useRef(false)
   const received = useRef(new Set<string>())
+  const currentSection = useRef(section)
   const venueKey = venues.map((v) => v.id).join(',')
+
+  useEffect(() => { currentSection.current = section }, [section])
 
   useEffect(() => {
     const db = createClient()
@@ -63,7 +69,9 @@ export function LiveEvents({ venues }: { venues: { id: string; name: string }[] 
           console.error('Aviso de escritorio', error)
         }
       }
-      router.refresh()
+      const refresh = event.kind === 'message' ? currentSection.current === 'inbox'
+        : reservationSections.includes(currentSection.current)
+      if (refresh) router.refresh()
     }).subscribe(async (status) => {
       if (!active) return
       setConnection(status === 'SUBSCRIBED' ? 'En vivo' : 'Reconectando…')

@@ -33,6 +33,8 @@ const sidebarItems = [
   { name: "Perfil del Predio", section: "venue", icon: Settings },
 ] satisfies { name: string; section: DashboardSection; icon: typeof LayoutDashboard }[]
 
+const frequentSections: readonly DashboardSection[] = ['mostrador', 'schedule', 'bookings', 'caja']
+
 export function Sidebar({ venues }: { venues: { id: string; name: string; is_owner: boolean }[] }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -74,6 +76,7 @@ export function Sidebar({ venues }: { venues: { id: string; name: string; is_own
           <Link
             key={item.section}
             href={href}
+            prefetch={!isActive && frequentSections.includes(item.section) ? undefined : false}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary",

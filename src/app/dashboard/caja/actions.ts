@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { CASH_METHOD_KEYS } from '@/lib/booking/dailyOperations'
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { isIsoDate } from '@/lib/utils/dates'
 
 const uuid = z.string().uuid()
@@ -41,7 +42,11 @@ export async function writeCash(data: FormData) {
     console.error('writeCash', error.code)
     return { error: 'No se pudo registrar el movimiento. Volvé a intentar.' }
   }
-  revalidatePath('/dashboard', 'layout')
+  revalidatePath(complexHref(value.venue, 'caja'))
+  revalidatePath(complexHref(value.venue, 'mostrador'))
+  revalidatePath(complexHref(value.venue))
+  revalidatePath(complexHref(value.venue, 'estadisticas'))
+  if (value.kind === 'refund') revalidatePath(complexHref(value.venue, 'bookings'))
   return {}
 }
 
@@ -56,6 +61,7 @@ export async function closeCash(data: FormData) {
     console.error('closeCash', error.code)
     return { error: 'No se pudo cerrar la caja. Volvé a intentar.' }
   }
-  revalidatePath('/dashboard', 'layout')
+  revalidatePath(complexHref(venue, 'caja'))
+  revalidatePath(complexHref(venue, 'mostrador'))
   return {}
 }

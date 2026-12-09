@@ -34,7 +34,7 @@ export default async function ComplexPage({ params, searchParams }: {
   const query = Object.fromEntries(Object.entries(searchParams)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
   return <div key={venue.id} className="space-y-6">
-    {venue.is_owner && <LiveEvents venues={[venue]} />}
+    {venue.is_owner && <LiveEvents venues={[venue]} section={section} />}
     <View searchParams={{ ...query, venue: venue.id }} />
   </div>
 }

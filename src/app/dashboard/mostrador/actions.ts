@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { CASH_METHOD_KEYS } from '@/lib/booking/dailyOperations'
+import { complexHref } from '@/lib/dashboard/venue-paths'
 import { createClient } from '@/lib/supabase/server'
 import { isIsoDate } from '@/lib/utils/dates'
 
@@ -67,6 +68,16 @@ export async function updateFrontDesk(data: FormData): Promise<{ error?: string 
     console.error('Mostrador', entry.operation, error.code)
     return { error: 'No se pudo guardar. Volvé a intentar.' }
   }
-  revalidatePath('/dashboard', 'layout')
+  revalidatePath(complexHref(entry.venue, 'mostrador'))
+  if (entry.operation === 'book') {
+    revalidatePath(complexHref(entry.venue, 'bookings'))
+    revalidatePath(complexHref(entry.venue, 'schedule'))
+    revalidatePath(complexHref(entry.venue, 'clientes'))
+  }
+  if (entry.operation === 'book' || entry.operation === 'sell') {
+    revalidatePath(complexHref(entry.venue))
+    revalidatePath(complexHref(entry.venue, 'caja'))
+    revalidatePath(complexHref(entry.venue, 'estadisticas'))
+  }
   return {}
 }

@@ -7,7 +7,6 @@ import { ScheduleForm } from '@/components/dashboard/schedule/schedule-form'
 import { OPERATION_FIELD } from './operation-filters'
 
 type Product = Database['public']['Tables']['venue_buffet_products']['Row']
-type Slot = Database['public']['Functions']['front_desk_slots']['Returns'][number]
 type Employee = Database['public']['Functions']['front_desk_team']['Returns'][number]
 
 function Fields({ venue, operation }: { venue: string; operation: string }) {
@@ -16,33 +15,6 @@ function Fields({ venue, operation }: { venue: string; operation: string }) {
       <input type="hidden" name="venue" value={venue} />
       <input type="hidden" name="operation" value={operation} />
     </>
-  )
-}
-
-export function FrontDeskBookingForm({ venue, day, slots }: { venue: string; day: string; slots: Slot[] }) {
-  if (!slots.length) return <p>No hay turnos disponibles para la fecha elegida.</p>
-  return (
-    <ScheduleForm action={updateFrontDesk} label="Guardar turno" resetOnSuccess>
-      <Fields venue={venue} operation="book" />
-      <input type="hidden" name="day" value={day} />
-      <label className="grid gap-1 text-sm">Horario y cancha
-        <select className={OPERATION_FIELD} name="slot" defaultValue="" required>
-          <option value="">Elegí un turno</option>
-          {slots.map((slot) => {
-            const key = `${slot.court_id}|${slot.start_time}`
-            return <option key={key} value={key}>
-              {slot.start_time.slice(0, 5)} a {slot.end_time.slice(0, 5)} · {slot.court_name}
-            </option>
-          })}
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm">Nombre del cliente
-        <input className={OPERATION_FIELD} name="customer" maxLength={100} required />
-      </label>
-      <label className="grid gap-1 text-sm">Precio del turno (ARS)
-        <input className={OPERATION_FIELD} name="price" type="number" min="0" max="99999999.99" step="0.01" required />
-      </label>
-    </ScheduleForm>
   )
 }
 
